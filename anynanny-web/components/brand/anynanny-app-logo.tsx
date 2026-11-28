@@ -1,6 +1,7 @@
-export const ANYNANNY_APP_LOGO_SRC = encodeURI(
-  "/brand/לוגו AnyNanny עם מטפלת מחייכת.png"
-);
+import { HEADER_IMAGE_ASPECT_RATIO, headerVariantSrc } from "@/lib/brand/header-variant";
+
+/** Active header artwork. Switch variants in lib/brand/header-variant.ts. */
+export const ANYNANNY_APP_LOGO_SRC = headerVariantSrc();
 
 const WRAPPER_CLASS = {
   // Canvas is 2172×724. Width sets the height so the artwork is never cropped.
@@ -21,7 +22,7 @@ type AnyNannyAppLogoProps = {
 };
 
 /**
- * In-app full logo (smiling babysitter + wordmark).
+ * In-app header artwork. The file comes from the active header variant.
  * One asset only — do not pair it with a separate portrait or wordmark.
  */
 export function AnyNannyAppLogo({
@@ -32,7 +33,7 @@ export function AnyNannyAppLogo({
   return (
     <span
       className={`inline-block min-w-0 shrink bg-transparent ${WRAPPER_CLASS[variant]} ${className}`.trim()}
-      style={{ aspectRatio: "2172 / 724" }}
+      style={{ aspectRatio: HEADER_IMAGE_ASPECT_RATIO }}
     >
       <img
         src={ANYNANNY_APP_LOGO_SRC}

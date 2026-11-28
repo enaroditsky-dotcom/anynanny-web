@@ -1,3 +1,6 @@
+import { ACTIVE_HEADER_VARIANT } from "@/lib/brand/header-variant";
+import { AnyNannyAppLogo } from "@/components/brand/anynanny-app-logo";
+
 export const ANYNANNY_ENTRY_ILLUSTRATION_SRC = encodeURI(
   "/brand/AnyNanny logo new.png"
 );
@@ -10,6 +13,14 @@ export const ANYNANNY_ENTRY_WORDMARK_SRC = encodeURI(
  * Illustration above the official wordmark, both at their native aspect ratios.
  */
 export function AnyNannyEntryBrand() {
+  if (ACTIVE_HEADER_VARIANT !== "default") {
+    return (
+      <div className="flex w-full min-w-0 justify-center">
+        <AnyNannyAppLogo variant="shell" className="!w-[min(100%,18.75rem)]" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full min-w-0 flex-col items-center">
       <img

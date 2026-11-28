@@ -8,6 +8,7 @@ import { MARKETING_SITE_NAV_ID } from "@/lib/marketing/site-nav";
 import { storyAccountHref, type StoryAccountAction } from "@/lib/marketing/story-entry";
 import { ANYNANNY_APP_LOGO_SRC } from "@/components/brand/anynanny-app-logo";
 import { AnyNannyLogo } from "@/components/brand/anynanny-logo";
+import { ACTIVE_HEADER_VARIANT, HEADER_IMAGE_HEIGHT, HEADER_IMAGE_WIDTH } from "@/lib/brand/header-variant";
 import styles from "./marketing-home.module.css";
 
 export function MarketingAccountChoices({
@@ -57,14 +58,25 @@ export function MarketingHeader({
         <a
           href={homeHref}
           className={styles.headerBrand}
+          data-header-variant={ACTIVE_HEADER_VARIANT}
           onClick={(event) => {
             event.preventDefault();
             onHome();
           }}
         >
           <AnyNannyLogo variant="header" />
-          <span className={styles.headerLockup}>
-            <img src={ANYNANNY_APP_LOGO_SRC} alt="AnyNanny" width={2172} height={724} draggable={false} />
+          <span
+            className={[styles.headerLockup, ACTIVE_HEADER_VARIANT === "hanukkah" ? styles.headerLockupFull : ""]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            <img
+              src={ANYNANNY_APP_LOGO_SRC}
+              alt="AnyNanny"
+              width={HEADER_IMAGE_WIDTH}
+              height={HEADER_IMAGE_HEIGHT}
+              draggable={false}
+            />
           </span>
         </a>
 
