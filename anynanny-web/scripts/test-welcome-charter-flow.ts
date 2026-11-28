@@ -209,7 +209,7 @@ assert.doesNotMatch(parentPersonal, /WelcomeReplayCard|welcome-replay-card|בר�
 assert.doesNotMatch(sitterPersonal, /WelcomeReplayCard|welcome-replay-card|ברוכים הבאים ל-AnyNanny/);
 assert.match(welcomeFlow, /mode === "replay"/);
 assert.match(welcomeFlow, /חזרה לאזור האישי/);
-assert.match(welcomeFlow, /AnyNannyLogo/);
+assert.match(welcomeFlow, /AnyNannyScreenBrand/);
 assert.match(acceptanceScreen, /AnyNannyLogo/);
 assert.doesNotMatch(welcomeFlow, /onMandatoryComplete.*replay/);
 assert.equal(

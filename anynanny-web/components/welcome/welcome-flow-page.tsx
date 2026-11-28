@@ -20,7 +20,7 @@ import { isCharterType } from "@/lib/charter/versions";
 import type { ProfileRole } from "@/lib/supabase/profiles";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { hasPlayedSignupWelcome, markSignupWelcomePlayed } from "@/lib/welcome/session";
-import { AnyNannyLogo } from "@/components/brand/anynanny-logo";
+import { AnyNannyScreenBrand } from "@/components/brand/anynanny-screen-brand";
 
 function WelcomeFlowInner() {
   const router = useRouter();
@@ -167,7 +167,7 @@ function WelcomeFlowInner() {
       <section className="rounded-3xl border border-[#001F3F]/10 bg-white p-5 shadow-soft">
         <header className="mb-4 text-center">
           <div className="mb-3 flex justify-center">
-            <AnyNannyLogo variant="header" decorative />
+            <AnyNannyScreenBrand decorative />
           </div>
           <h1 className="text-2xl font-bold text-navy-header">ברוכים הבאים ל-AnyNanny</h1>
           {mode === "mandatory" ? (

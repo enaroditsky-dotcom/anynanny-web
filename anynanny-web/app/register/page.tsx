@@ -33,7 +33,7 @@ import {
 } from "@/lib/sitter/sitter-profile";
 import type { ProfileRole } from "@/lib/supabase/profiles";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { AnyNannyLogo } from "@/components/brand/anynanny-logo";
+import { AnyNannyScreenBrand } from "@/components/brand/anynanny-screen-brand";
 import { PasswordPeekField } from "@/components/auth/password-peek-field";
 
 type RegistrationClient = NonNullable<ReturnType<typeof getSupabaseBrowserClient>>;
@@ -336,7 +336,7 @@ function RegisterInner() {
       <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
         <header className="mb-6 text-right">
           <div className="mb-4 flex justify-center">
-            <AnyNannyLogo variant="header" />
+            <AnyNannyScreenBrand />
           </div>
           <h1 className="text-2xl font-bold text-navy-header">
             יצירת חשבון

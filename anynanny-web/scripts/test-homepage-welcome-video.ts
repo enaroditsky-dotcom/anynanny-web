@@ -60,11 +60,28 @@ assert.doesNotMatch(logo, /<svg/);
 assert.doesNotMatch(logo, /strokeWidth/);
 
 const appLogo = read("components/brand/anynanny-app-logo.tsx");
-assert.match(appLogo, /לוגו AnyNanny עם מטפלת מחייכת\.png/);
-assert.match(appLogo, /aspectRatio: "2172 \/ 724"/);
+const headerVariant = read("lib/brand/header-variant.ts");
+assert.match(headerVariant, /לוגו AnyNanny עם מטפלת מחייכת\.png/);
+assert.match(headerVariant, /\/brand\/header-hanukkah\.png/);
+assert.match(headerVariant, /ACTIVE_HEADER_VARIANT: HeaderVariant = "hanukkah"/);
+assert.match(headerVariant, /HEADER_IMAGE_ASPECT_RATIO = "2172 \/ 724"/);
+assert.equal(existsSync(resolve(root, "public/brand/לוגו AnyNanny עם מטפלת מחייכת.png")), true);
+assert.equal(existsSync(resolve(root, "public/brand/header-hanukkah.png")), true);
+assert.match(appLogo, /headerVariantSrc\(\)/);
+assert.match(appLogo, /HEADER_IMAGE_ASPECT_RATIO/);
 assert.match(appLogo, /object-contain/);
 assert.match(appLogo, /shell:/);
 assert.match(appLogo, /header:/);
+assert.doesNotMatch(appLogo, /header-hanukkah\.png/);
+
+const marketingHeader = read("components/marketing/marketing-header.tsx");
+const marketingHeaderCss = read("components/marketing/marketing-home.module.css");
+assert.match(marketingHeader, /ANYNANNY_APP_LOGO_SRC/);
+assert.match(marketingHeader, /data-header-variant=\{ACTIVE_HEADER_VARIANT\}/);
+assert.match(marketingHeader, /headerLockupFull/);
+assert.match(marketingHeaderCss, /data-header-variant="hanukkah"/);
+assert.match(marketingHeaderCss, /object-fit: contain/);
+assert.match(marketingHeaderCss, /aspect-ratio: 1818 \/ 554/);
 
 const appHeader = read("components/app-shell-header.tsx");
 assert.match(appHeader, /AnyNannyAppLogo/);
@@ -84,18 +101,23 @@ assert.doesNotMatch(mainLayout, /text-\[#00A86B\]">Nanny/);
 const signUp = read("app/auth/sign-up/page.tsx");
 assert.match(signUp, /AnyNannyLogo/);
 assert.match(signUp, /variant="hero"/);
+assert.match(signUp, /AnyNannyScreenBrand/);
 assert.doesNotMatch(signUp, /darkColor/);
 
+const screenBrand = read("components/brand/anynanny-screen-brand.tsx");
+assert.match(screenBrand, /ACTIVE_HEADER_VARIANT === "default"/);
+assert.match(screenBrand, /AnyNannyLogo/);
+assert.match(screenBrand, /AnyNannyAppLogo/);
+
 const verified = read("app/auth/verified/page.tsx");
-assert.match(verified, /AnyNannyLogo/);
-assert.match(verified, /variant="header"/);
+assert.match(verified, /AnyNannyScreenBrand/);
 assert.doesNotMatch(verified, /<span className="text-xl font-bold text-\[#001F3F\]">AnyNanny<\/span>/);
 
 const login = read("app/auth/login/page.tsx");
-assert.match(login, /AnyNannyLogo/);
+assert.match(login, /AnyNannyScreenBrand/);
 const register = read("app/register/page.tsx");
-assert.match(register, /AnyNannyLogo/);
-assert.match(welcomeFlow, /AnyNannyLogo/);
+assert.match(register, /AnyNannyScreenBrand/);
+assert.match(welcomeFlow, /AnyNannyScreenBrand/);
 assert.match(welcomeFlow, /ברוכים הבאים ל-AnyNanny/);
 assert.doesNotMatch(welcomeFlow, /text-\[#B8860B\]">AnyNanny/);
 const nowHero = read("components/parent/anynanny-now-hero.tsx");

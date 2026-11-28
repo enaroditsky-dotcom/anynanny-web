@@ -457,6 +457,39 @@ a.joinButton {
   }
 }
 
+/* Hanukkah artwork fills the same brand slot at its native 2172×724 ratio. */
+.headerBrand[data-header-variant="hanukkah"] > :global(span):first-child {
+  display: none !important;
+}
+
+.headerBrand[data-header-variant="hanukkah"] .headerLockupFull {
+  display: block;
+  position: relative;
+  width: min(7.6rem, calc(100vw - 15rem));
+  max-width: none;
+  aspect-ratio: 2172 / 724;
+  overflow: visible;
+}
+
+.headerBrand[data-header-variant="hanukkah"] .headerLockupFull img {
+  position: static;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  left: auto;
+  top: auto;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+}
+
+@media (max-width: 480px) {
+  .headerBrand[data-header-variant="hanukkah"] .headerLockupFull {
+    width: min(9.2rem, calc(100vw - 12rem));
+  }
+}
+
 .contentColumn {
   min-width: 0;
 }
@@ -936,6 +969,20 @@ a.sidebarDownload {
 
   .headerBrand {
     display: none;
+  }
+
+  .headerBrand[data-header-variant="hanukkah"] {
+    display: flex;
+    order: 1;
+    margin-inline-start: auto;
+    position: static;
+    transform: none;
+    z-index: 2;
+  }
+
+  .headerBrand[data-header-variant="hanukkah"] .headerLockupFull {
+    width: 10.2rem;
+    max-width: 24vw;
   }
 
   .headerActions {

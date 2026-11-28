@@ -2,7 +2,7 @@
 
 import { Baby, Loader2, Users } from "lucide-react";
 import type { ProfileRole } from "@/lib/supabase/profiles";
-import { AnyNannyLogo } from "@/components/brand/anynanny-logo";
+import { AnyNannyScreenBrand } from "@/components/brand/anynanny-screen-brand";
 
 type RoleSelectionScreenProps = {
   busy: ProfileRole | null;
@@ -18,7 +18,7 @@ export function RoleSelectionScreen({ busy, message, onChoose }: RoleSelectionSc
     >
       <div className="text-center">
         <div className="mb-3 flex justify-center">
-          <AnyNannyLogo variant="header" decorative />
+          <AnyNannyScreenBrand decorative />
         </div>
         <p className="text-sm font-medium text-emerald-800/90">ברוכים הבאים ל-AnyNanny</p>
         <h1 className="mt-2 text-2xl font-bold leading-snug text-[#001F3F] sm:text-3xl">נעים להכיר! מי אתם?</h1>
