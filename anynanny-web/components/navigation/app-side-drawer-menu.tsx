@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import {
+  appDrawerDemoLink,
   appDrawerLinks,
   appDrawerSoonItems,
   isAppDrawerLinkActive,
@@ -61,21 +62,38 @@ function DrawerSoonRow({ item }: { item: AppDrawerSoonItem }) {
   );
 }
 
+function DemoNewBadge() {
+  return (
+    <span
+      aria-hidden
+      data-app-drawer-demo-badge=""
+      className="absolute left-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-[#001F3F]/30 bg-white shadow-[0_1px_3px_rgba(0,31,63,0.18)]"
+    >
+      <span dir="rtl" className="block text-[12px] font-extrabold leading-none text-[#3A9A44]" style={{ transform: "rotate(-30deg)" }}>
+        חדש!
+      </span>
+    </span>
+  );
+}
+
 function DrawerLinkRow({
   item,
   active,
-  onNavigate
+  onNavigate,
+  newBadge = false
 }: {
   item: AppDrawerLinkItem;
   active: boolean;
   onNavigate?: () => void;
+  newBadge?: boolean;
 }) {
   const Icon = LINK_ICONS[item.id];
-  const className = [ROW, active ? ACTIVE_CARD : WHITE_CARD].join(" ");
+  const className = [ROW, newBadge ? "relative pl-12" : "", active ? ACTIVE_CARD : WHITE_CARD].join(" ");
   const body = (
     <>
       <Icon className="h-5 w-5 shrink-0 text-[#165B73]" aria-hidden />
       <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{item.label}</span>
+      {newBadge ? <DemoNewBadge /> : null}
     </>
   );
 
@@ -126,6 +144,7 @@ export function AppSideDrawerMenu({ role, pathname, onNavigate }: AppSideDrawerM
   const resolvedPath = pathname ?? livePath;
   const links = appDrawerLinks(resolvedRole, resolvedPath);
   const soon = appDrawerSoonItems();
+  const demo = appDrawerDemoLink(resolvedRole, resolvedPath);
 
   return (
     <nav
@@ -148,6 +167,15 @@ export function AppSideDrawerMenu({ role, pathname, onNavigate }: AppSideDrawerM
         {soon.map((item) => (
           <DrawerSoonRow key={item.id} item={item} />
         ))}
+      </ul>
+      <div aria-hidden="true" data-app-drawer-demo-gap="" className="h-11" />
+      <ul>
+        <DrawerLinkRow
+          item={demo}
+          active={isAppDrawerLinkActive(resolvedPath, demo.href)}
+          onNavigate={onNavigate}
+          newBadge
+        />
       </ul>
     </nav>
   );

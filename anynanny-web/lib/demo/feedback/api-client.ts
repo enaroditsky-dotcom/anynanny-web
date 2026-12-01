@@ -10,7 +10,7 @@ export function createApiDemoFeedbackStore(): DemoFeedbackStore {
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
           body: JSON.stringify(input),
-          credentials: "omit",
+          credentials: "same-origin",
           cache: "no-store"
         });
       } catch {

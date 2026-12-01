@@ -188,6 +188,17 @@ assert.equal(
 );
 assert.match(read("components/marketing/marketing-sidebar.tsx"), /AnyNanny%20logo%20new\.png/);
 assert.doesNotMatch(read("components/marketing/marketing-sidebar.tsx"), /anynanny-clean-transparent/);
+const sidebarFont = read("components/marketing/sidebar-heebo.ts");
+assert.match(sidebarFont, /next\/font\/local/);
+assert.doesNotMatch(sidebarFont, /next\/font\/google/);
+assert.match(sidebarFont, /--font-sidebar-heebo/);
+assert.match(sidebarFont, /Heebo-wght\.ttf/);
+assert.match(sidebarFont, /weight: "100 900"/);
+assert.match(sidebarFont, /fallback: \["Arial", "sans-serif"\]/);
+assert.match(read("components/marketing/marketing-home.module.css"), /var\(--font-sidebar-heebo\), Heebo, Arial, sans-serif/);
+assert.equal(existsSync(resolve(root, "components/marketing/fonts/Heebo-wght.ttf")), true);
+assert.match(read("components/marketing/fonts/OFL.txt"), /SIL Open Font License, Version 1\.1/);
+assert.match(read("components/marketing/fonts/OFL.txt"), /Heebo Project Authors/);
 assert.match(read("lib/marketing/copy.ts"), /AnyNanny כבר זמינה! מצאו בייביסיטרית או הצטרפו כבייביסיטרית\./);
 assert.doesNotMatch(read("lib/marketing/copy.ts"), /App Store — בקרוב|הורדת האפליקציה — בקרוב|גרסת Google Play — בקרוב/);
 assert.doesNotMatch(read("components/marketing/marketing-mobile-actions.tsx"), /COMING_SOON_LABEL|Web App לאנדרואיד/);
