@@ -1,3 +1,4 @@
+import { INTERACTIVE_DEMO_ENTRY_LABEL } from "@/lib/demo/shell/entry-link";
 import {
   MARKETING_CHAPTERS,
   storyChapterHref,
@@ -59,7 +60,8 @@ export type SiteNavIconName =
   | "parent"
   | "sitter"
   | "buy"
-  | "giveaway";
+  | "giveaway"
+  | "clapperboard";
 
 export type SiteNavDestination =
   | { kind: "chapter"; chapterId: MarketingChapterId }
@@ -128,6 +130,13 @@ export const SITE_NAV_ITEMS: SiteNavNode[] = [
     icon: "sparkles",
     tone: "offer",
     destination: { kind: "soon" }
+  },
+  {
+    type: "link",
+    id: "interactive-demo",
+    label: INTERACTIVE_DEMO_ENTRY_LABEL,
+    icon: "clapperboard",
+    destination: { kind: "href", href: "/interactive-demo" }
   },
   {
     type: "link",

@@ -160,6 +160,7 @@ assert.deepEqual(
   [
     ["אזור אישי", "/parent/profile", "personal-area", false],
     ["הגדרות", "/parent/settings", "settings", false],
+    ["🎬 לנסות דמו", "/interactive-demo?from=%2Fparent%2Fdashboard", null, false],
     ["לאתר AnyNanny", ANYNANNY_PUBLIC_SITE_URL, null, true]
   ]
 );
@@ -168,6 +169,7 @@ assert.deepEqual(
   [
     ["אזור אישי", "/sitter/profile", "sitter-personal-area", false],
     ["הגדרות", "/sitter/settings", "sitter-settings", false],
+    ["🎬 לנסות דמו", "/interactive-demo?from=%2Fsitter%2Fdashboard", null, false],
     ["לאתר AnyNanny", ANYNANNY_PUBLIC_SITE_URL, null, true]
   ]
 );
@@ -184,6 +186,15 @@ assert.equal(isAppDrawerLinkActive("/parent/profile/edit", "/parent/profile"), t
 assert.equal(isAppDrawerLinkActive("/parent/settings", "/parent/profile"), false);
 assert.equal(isAppDrawerLinkActive("/sitter/settings", "/sitter/settings"), true);
 assert.equal(isAppDrawerLinkActive("/parent/dashboard", "https://www.anynanny.org", true), false);
+assert.equal(
+  appDrawerLinks("parent", "/parent/calendar")[2]?.href,
+  "/interactive-demo?from=%2Fparent%2Fcalendar"
+);
+assert.equal(
+  appDrawerLinks("sitter", "/sitter/shifts")[2]?.href,
+  "/interactive-demo?from=%2Fsitter%2Fshifts"
+);
+assert.equal(appDrawerLinks("parent", "https://evil.example")[2]?.href, "/interactive-demo?from=%2F");
 assert.equal(isDrawerTourPresentationStep("personal-area"), true);
 assert.equal(isDrawerTourPresentationStep("settings"), true);
 assert.equal(isDrawerTourPresentationStep("sitter-personal-area"), true);

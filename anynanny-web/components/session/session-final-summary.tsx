@@ -11,7 +11,8 @@ import {
 type SessionFinalSummaryProps = {
   elapsedSeconds: number;
   amountNis: number;
-  onDismiss: () => void;
+  /** When omitted, the summary stays visible and the dismiss button is not rendered. */
+  onDismiss?: () => void;
   /** When known (e.g. after webhook), show a short status under the amount. */
   paymentStatusLabel?: string | null;
 };
@@ -44,15 +45,17 @@ export function SessionFinalSummary({
           ) : null}
         </div>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          onDismiss();
-        }}
-        className="rounded-xl bg-[#001F3F] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#001F3F]/25 ring-1 ring-[#001F3F]/20 transition hover:brightness-110 active:brightness-95"
-      >
-        סיום וסגירה
-      </button>
+      {onDismiss ? (
+        <button
+          type="button"
+          onClick={() => {
+            onDismiss();
+          }}
+          className="rounded-xl bg-[#001F3F] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#001F3F]/25 ring-1 ring-[#001F3F]/20 transition hover:brightness-110 active:brightness-95"
+        >
+          סיום וסגירה
+        </button>
+      ) : null}
     </div>
   );
 }

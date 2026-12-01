@@ -147,6 +147,12 @@ assert.deepEqual(
     : null,
   { label: "עבודה כבייביסיטרית", destination: { kind: "href", href: "/babysitter" } }
 );
+const demoNav = SITE_NAV_ITEMS.find((item) => item.id === "interactive-demo");
+assert.equal(demoNav?.type === "link" ? demoNav.label : "", "🎬 לנסות דמו");
+assert.equal(
+  SITE_NAV_ITEMS.findIndex((item) => item.id === "interactive-demo"),
+  SITE_NAV_ITEMS.findIndex((item) => item.id === "app-entry") - 1
+);
 assert.equal(appNav?.type === "link" ? appNav.label : "", "לכניסה ולהורדת האפליקציה");
 assert.deepEqual(appNav?.type === "link" ? appNav.destination : null, { kind: "href", href: "/app" });
 assert.equal(offersNav?.type === "link" ? offersNav.label : "", "ANYNANNY-מבצעים וקופונים");
