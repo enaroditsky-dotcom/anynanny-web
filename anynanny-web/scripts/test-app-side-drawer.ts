@@ -11,6 +11,7 @@ import {
 } from "../lib/navigation/app-side-drawer";
 import {
   ANYNANNY_PUBLIC_SITE_URL,
+  appDrawerDemoLink,
   appDrawerLinks,
   appDrawerSoonItems,
   isAppDrawerLinkActive,
@@ -160,7 +161,6 @@ assert.deepEqual(
   [
     ["אזור אישי", "/parent/profile", "personal-area", false],
     ["הגדרות", "/parent/settings", "settings", false],
-    ["🎬 לנסות דמו", "/interactive-demo?from=%2Fparent%2Fdashboard", null, false],
     ["לאתר AnyNanny", ANYNANNY_PUBLIC_SITE_URL, null, true]
   ]
 );
@@ -169,10 +169,18 @@ assert.deepEqual(
   [
     ["אזור אישי", "/sitter/profile", "sitter-personal-area", false],
     ["הגדרות", "/sitter/settings", "sitter-settings", false],
-    ["🎬 לנסות דמו", "/interactive-demo?from=%2Fsitter%2Fdashboard", null, false],
     ["לאתר AnyNanny", ANYNANNY_PUBLIC_SITE_URL, null, true]
   ]
 );
+assert.deepEqual(
+  [appDrawerDemoLink("parent").label, appDrawerDemoLink("parent").href],
+  ["לנסות דמו", "/interactive-demo?from=%2Fparent%2Fdashboard"]
+);
+assert.deepEqual(
+  [appDrawerDemoLink("sitter").label, appDrawerDemoLink("sitter").href],
+  ["לנסות דמו", "/interactive-demo?from=%2Fsitter%2Fdashboard"]
+);
+assert.equal(appDrawerDemoLink("parent").label.includes("🎬"), false);
 assert.equal(ANYNANNY_PUBLIC_SITE_URL, "https://www.anynanny.org");
 assert.deepEqual(
   appDrawerSoonItems().map((item) => [item.label, item.soonLabel, item.tone]),
@@ -187,14 +195,19 @@ assert.equal(isAppDrawerLinkActive("/parent/settings", "/parent/profile"), false
 assert.equal(isAppDrawerLinkActive("/sitter/settings", "/sitter/settings"), true);
 assert.equal(isAppDrawerLinkActive("/parent/dashboard", "https://www.anynanny.org", true), false);
 assert.equal(
-  appDrawerLinks("parent", "/parent/calendar")[2]?.href,
+  appDrawerDemoLink("parent", "/parent/calendar").href,
   "/interactive-demo?from=%2Fparent%2Fcalendar"
 );
 assert.equal(
-  appDrawerLinks("sitter", "/sitter/shifts")[2]?.href,
+  appDrawerDemoLink("sitter", "/sitter/shifts").href,
   "/interactive-demo?from=%2Fsitter%2Fshifts"
 );
-assert.equal(appDrawerLinks("parent", "https://evil.example")[2]?.href, "/interactive-demo?from=%2F");
+assert.equal(appDrawerDemoLink("parent", "https://evil.example").href, "/interactive-demo?from=%2F");
+assert.ok(menu.indexOf("data-app-drawer-demo-gap") < menu.lastIndexOf("newBadge"));
+assert.match(menu, /data-app-drawer-demo-badge/);
+assert.match(menu, /rotate\(-30deg\)/);
+assert.match(menu, /חדש!/);
+assert.doesNotMatch(menu, /🎬 לנסות דמו/);
 assert.equal(isDrawerTourPresentationStep("personal-area"), true);
 assert.equal(isDrawerTourPresentationStep("settings"), true);
 assert.equal(isDrawerTourPresentationStep("sitter-personal-area"), true);

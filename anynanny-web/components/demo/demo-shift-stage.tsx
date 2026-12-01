@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { ManualPaymentPanel } from "@/components/billing/ManualPaymentPanel";
 import { ParentSessionRatingPanel } from "@/components/session/parent-session-rating-panel";
-import { SessionFinalSummary } from "@/components/session/session-final-summary";
 import { SitterMandatoryRatingPanel } from "@/components/session/sitter-mandatory-rating-panel";
 import { SitterManualPaymentConfirmPanel } from "@/components/session/sitter-manual-payment-confirm-panel";
 import {
@@ -14,23 +13,14 @@ import {
 } from "@/lib/session/session-circle";
 import { DemoAvatar } from "@/components/demo/demo-avatar";
 import { DemoCompletionActions } from "@/components/demo/demo-completion-actions";
+import { DemoCompletionMessage } from "@/components/demo/demo-completion-message";
 import { DemoSitterLifecycle } from "@/components/demo/demo-sitter-lifecycle";
 import { findDemoSitter } from "@/lib/demo/simulation/fixtures";
 import { readSitterActivationWindowOpen } from "@/lib/demo/simulation/engine";
-import type { DemoBooking, DemoSitter, DemoState } from "@/lib/demo/simulation/types";
+import type { DemoState } from "@/lib/demo/simulation/types";
 import { israelWallFromMs, simulationClockShort } from "@/lib/demo/shell/search-clock";
-import {
-  displayedSitterRating,
-  fictionalElapsedSeconds,
-  fictionalShiftAmountNis,
-  formatDemoElapsed
-} from "@/lib/demo/shell/shift-plan";
-import {
-  DEMO_COMPLETION_BODY,
-  DEMO_COMPLETION_INVITE,
-  DEMO_COMPLETION_TITLE,
-  type InteractiveDemoModel
-} from "@/lib/demo/shell/parent-flow";
+import { fictionalElapsedSeconds, fictionalShiftAmountNis, formatDemoElapsed } from "@/lib/demo/shell/shift-plan";
+import { type InteractiveDemoModel } from "@/lib/demo/shell/parent-flow";
 
 type CompletionCta = {
   label: string;
@@ -257,23 +247,9 @@ function Completion({
   actions: ShiftActions;
   completionCta: CompletionCta | null;
 }) {
-  const booking = state.booking;
-  const sitter = booking ? findDemoSitter(booking.sitterId) : null;
-  const amount = fictionalShiftAmountNis(state);
-  const elapsed = fictionalElapsedSeconds(state);
   return (
-    <section className="space-y-4 text-center" data-testid="demo-complete">
-      <SessionFinalSummary
-        elapsedSeconds={elapsed}
-        amountNis={amount}
-        paymentStatusLabel="שולם במזומן בהדגמה"
-      />
-      <h2 className="text-2xl font-bold text-[#001F3F]">{DEMO_COMPLETION_TITLE}</h2>
-      <p className="text-sm leading-relaxed text-slate-700">{DEMO_COMPLETION_BODY}</p>
-      <p className="text-sm leading-relaxed text-slate-700">{DEMO_COMPLETION_INVITE}</p>
-      {sitter && booking ? (
-        <UpdatedRating sitter={sitter} booking={booking} />
-      ) : null}
+    <section className="space-y-3 text-center" data-testid="demo-complete">
+      <DemoCompletionMessage />
       <DemoCompletionActions
         completionCta={completionCta}
         onFinish={actions.onOpenFeedback}
@@ -322,16 +298,6 @@ function CircleButton({
         <span className={`${SESSION_CIRCLE_INNER_CLASS} text-sm font-bold`}>{label}</span>
       </button>
     </div>
-  );
-}
-
-function UpdatedRating({ sitter, booking }: { sitter: DemoSitter; booking: DemoBooking }) {
-  const shown = displayedSitterRating(sitter, booking);
-  return (
-    <p className="text-sm font-semibold text-[#001F3F]" data-testid="demo-updated-rating">
-      {sitter.firstName} {sitter.lastName} · דירוג מעודכן {shown.rating.toFixed(1)} ({shown.reviewCount} חוות דעת) · דירוג ההורה{" "}
-      {booking.parentRating ?? "—"} · דירוג המשפחה {booking.sitterRating ?? "—"}
-    </p>
   );
 }
 

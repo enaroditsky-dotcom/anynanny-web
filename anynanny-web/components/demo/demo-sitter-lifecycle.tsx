@@ -4,17 +4,17 @@ import { useState } from "react";
 import { Check, Eye, Shield, ShieldCheck, Star, X } from "lucide-react";
 import { AnynannyMascotPortrait } from "@/components/brand/anynanny-mascot-portrait";
 import { DemoCompletionActions } from "@/components/demo/demo-completion-actions";
+import { DemoCompletionMessage } from "@/components/demo/demo-completion-message";
 import { DashboardStatusCard } from "@/components/dashboard/dashboard-status-card";
 import { SitterManualPaymentConfirmPanel } from "@/components/session/sitter-manual-payment-confirm-panel";
 import { SitterMandatoryRatingPanel } from "@/components/session/sitter-mandatory-rating-panel";
-import { SessionFinalSummary } from "@/components/session/session-final-summary";
 import { DoubleShakeCircleButton } from "@/components/session/double-shake-circle-button";
 import { SITTER_VERIFIED_PARENTS_ONLY_HELP, SITTER_VERIFIED_PARENTS_ONLY_LABEL } from "@/lib/trust/request-recipient-filters";
 import { findDemoSitter } from "@/lib/demo/simulation/fixtures";
 import { readSitterActivationWindowOpen } from "@/lib/demo/simulation/engine";
 import type { DemoState } from "@/lib/demo/simulation/types";
 import { fictionalElapsedSeconds, fictionalShiftAmountNis, formatDemoElapsed } from "@/lib/demo/shell/shift-plan";
-import { DEMO_COMPLETION_BODY, DEMO_COMPLETION_INVITE, DEMO_COMPLETION_TITLE, type InteractiveDemoModel } from "@/lib/demo/shell/parent-flow";
+import { type InteractiveDemoModel } from "@/lib/demo/shell/parent-flow";
 
 type CompletionCta = {
   label: string;
@@ -156,8 +156,8 @@ export function DemoSitterLifecycle({
   const complete = model.screen === "complete" || booking?.paymentStatus === "paid";
 
   return (
-    <div className="space-y-3 pb-8" data-testid="demo-sitter-lifecycle">
-      <SitterHomeCard firstName={firstName} rating={rating} reviewCount={reviewCount} />
+    <div className={complete ? undefined : "space-y-3 pb-8"} data-testid="demo-sitter-lifecycle">
+      {complete ? null : <SitterHomeCard firstName={firstName} rating={rating} reviewCount={reviewCount} />}
       {state && booking && !complete ? <SitterStage state={state} error={error} actions={actions} /> : null}
       {state && booking && complete ? (
         <SitterComplete state={state} actions={actions} completionCta={completionCta} />
@@ -343,14 +343,9 @@ function SitterComplete({
   actions: SitterActions;
   completionCta: CompletionCta | null;
 }) {
-  const elapsed = fictionalElapsedSeconds(state);
-  const amount = fictionalShiftAmountNis(state);
   return (
-    <section className="space-y-4 text-center" data-testid="demo-complete">
-      <SessionFinalSummary elapsedSeconds={elapsed} amountNis={amount} paymentStatusLabel="שולם במזומן בהדגמה" />
-      <h2 className="text-2xl font-bold text-[#001F3F]">{DEMO_COMPLETION_TITLE}</h2>
-      <p className="text-sm leading-relaxed text-slate-700">{DEMO_COMPLETION_BODY}</p>
-      <p className="text-sm leading-relaxed text-slate-700">{DEMO_COMPLETION_INVITE}</p>
+    <section className="space-y-3 text-center" data-testid="demo-complete">
+      <DemoCompletionMessage />
       <DemoCompletionActions
         completionCta={completionCta}
         onFinish={actions.onOpenFeedback}

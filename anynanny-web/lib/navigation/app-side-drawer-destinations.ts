@@ -1,4 +1,4 @@
-import { INTERACTIVE_DEMO_ENTRY_LABEL, interactiveDemoEntryHref } from "@/lib/demo/shell/entry-link";
+import { INTERACTIVE_DEMO_APP_DRAWER_LABEL, interactiveDemoEntryHref } from "@/lib/demo/shell/entry-link";
 
 /**
  * Drawer destinations. Coming-soon rows are labels only: no href and no action.
@@ -42,7 +42,6 @@ export function appDrawerLinks(role: AppDrawerRole, returnPath?: string | null):
   const prefix = role === "sitter" ? "/sitter" : "/parent";
   const personalTour = role === "sitter" ? "sitter-personal-area" : "personal-area";
   const settingsTour = role === "sitter" ? "sitter-settings" : "settings";
-  const home = role === "sitter" ? "/sitter/dashboard" : "/parent/dashboard";
   return [
     {
       id: "personal-area",
@@ -57,17 +56,22 @@ export function appDrawerLinks(role: AppDrawerRole, returnPath?: string | null):
       tour: settingsTour
     },
     {
-      id: "interactive-demo",
-      label: INTERACTIVE_DEMO_ENTRY_LABEL,
-      href: interactiveDemoEntryHref(returnPath || home)
-    },
-    {
       id: "public-site",
       label: "לאתר AnyNanny",
       href: ANYNANNY_PUBLIC_SITE_URL,
       external: true
     }
   ];
+}
+
+/** Rendered after AnyNanny AI, with a one-button gap. Not part of the primary link list. */
+export function appDrawerDemoLink(role: AppDrawerRole, returnPath?: string | null): AppDrawerLinkItem {
+  const home = role === "sitter" ? "/sitter/dashboard" : "/parent/dashboard";
+  return {
+    id: "interactive-demo",
+    label: INTERACTIVE_DEMO_APP_DRAWER_LABEL,
+    href: interactiveDemoEntryHref(returnPath || home)
+  };
 }
 
 export function appDrawerSoonItems(): readonly AppDrawerSoonItem[] {

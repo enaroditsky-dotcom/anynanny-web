@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DemoCounterpart } from "@/components/demo/demo-sitter-mirror";
 import { DemoFeedbackForm } from "@/components/demo/demo-feedback-form";
+import { DemoGuideBubble } from "@/components/demo/demo-guide-bubble";
 import { DemoIntroduction } from "@/components/demo/demo-introduction";
 import { DemoParentExperience } from "@/components/demo/demo-parent-experience";
 import { DemoRoleScreen } from "@/components/demo/demo-role-screen";
@@ -114,15 +115,7 @@ export function InteractiveDemoApp() {
         />
       </div>
       {model.mobileNotice && model.screen !== "entry" && feedback == null ? (
-        <div className="pointer-events-none fixed inset-x-0 top-[calc(5.45rem+env(safe-area-inset-top,0px))] z-30 flex justify-center px-4">
-          <p
-            role="status"
-            data-testid="demo-mobile-notice"
-                className="pointer-events-none max-w-sm rounded-2xl bg-[#001F3F] px-4 py-2 text-center text-sm font-semibold leading-snug text-white shadow-lg"
-          >
-            {model.mobileNotice}
-          </p>
-        </div>
+        <DemoGuideBubble message={model.mobileNotice} />
       ) : null}
       {showIntro ? (
         <DemoIntroduction onStart={() => setIntroSeen(true)} />
