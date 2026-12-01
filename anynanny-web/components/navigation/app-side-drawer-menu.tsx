@@ -1,7 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { Globe, Settings, Sparkles, Ticket, UserRound } from "lucide-react";
+import { Clapperboard, Globe, Settings, Sparkles, Ticket, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
@@ -26,6 +26,7 @@ const ACTIVE_CARD =
 const LINK_ICONS: Record<AppDrawerLinkItem["id"], LucideIcon> = {
   "personal-area": UserRound,
   settings: Settings,
+  "interactive-demo": Clapperboard,
   "public-site": Globe
 };
 
@@ -123,7 +124,7 @@ export function AppSideDrawerMenu({ role, pathname, onNavigate }: AppSideDrawerM
   const livePath = usePathname();
   const resolvedRole: AppDrawerRole = role ?? auth.currentRole;
   const resolvedPath = pathname ?? livePath;
-  const links = appDrawerLinks(resolvedRole);
+  const links = appDrawerLinks(resolvedRole, resolvedPath);
   const soon = appDrawerSoonItems();
 
   return (

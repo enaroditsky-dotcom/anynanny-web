@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
+  Clapperboard,
   ChevronDown,
   Gift,
   Globe,
@@ -33,6 +34,7 @@ import {
   type SiteNavLink,
   type SiteNavNode
 } from "@/lib/marketing/site-nav";
+import { interactiveDemoEntryHref } from "@/lib/demo/shell/entry-link";
 import { sidebarHeebo } from "@/components/marketing/sidebar-heebo";
 import styles from "./marketing-home.module.css";
 
@@ -50,7 +52,8 @@ const ICONS: Record<Exclude<SiteNavIconName, "android" | "iphone">, LucideIcon> 
   parent: Users,
   sitter: Users,
   buy: ShoppingBag,
-  giveaway: Gift
+  giveaway: Gift,
+  clapperboard: Clapperboard
 };
 
 function NavGlyph({ name, className }: { name: SiteNavIconName; className?: string }) {
@@ -393,7 +396,10 @@ function NavLeafRow({
       </div>
     );
   }
-  const href = destinationHref(destination);
+  const href =
+    item.id === "interactive-demo"
+      ? interactiveDemoEntryHref(activePath || "/")
+      : destinationHref(destination);
   const active =
     (destination.kind === "chapter" && destination.chapterId === activeChapterId) ||
     (destination.kind === "href" && Boolean(href) && isCurrentMarketingPath(href ?? "", activePath));

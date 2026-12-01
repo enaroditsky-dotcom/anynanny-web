@@ -1,3 +1,5 @@
+import { INTERACTIVE_DEMO_ENTRY_LABEL, interactiveDemoEntryHref } from "@/lib/demo/shell/entry-link";
+
 /**
  * Drawer destinations. Coming-soon rows are labels only: no href and no action.
  * Tour step ids match the existing product-tour selectors so the anchors can move
@@ -7,7 +9,7 @@
 export type AppDrawerRole = "parent" | "sitter";
 
 export type AppDrawerLinkItem = {
-  id: "personal-area" | "settings" | "public-site";
+  id: "personal-area" | "settings" | "interactive-demo" | "public-site";
   label: string;
   href: string;
   external?: boolean;
@@ -36,10 +38,11 @@ const DRAWER_TOUR_STEP_IDS = new Set<string>([
   "sitter-settings"
 ]);
 
-export function appDrawerLinks(role: AppDrawerRole): readonly AppDrawerLinkItem[] {
+export function appDrawerLinks(role: AppDrawerRole, returnPath?: string | null): readonly AppDrawerLinkItem[] {
   const prefix = role === "sitter" ? "/sitter" : "/parent";
   const personalTour = role === "sitter" ? "sitter-personal-area" : "personal-area";
   const settingsTour = role === "sitter" ? "sitter-settings" : "settings";
+  const home = role === "sitter" ? "/sitter/dashboard" : "/parent/dashboard";
   return [
     {
       id: "personal-area",
@@ -52,6 +55,11 @@ export function appDrawerLinks(role: AppDrawerRole): readonly AppDrawerLinkItem[
       label: "הגדרות",
       href: `${prefix}/settings`,
       tour: settingsTour
+    },
+    {
+      id: "interactive-demo",
+      label: INTERACTIVE_DEMO_ENTRY_LABEL,
+      href: interactiveDemoEntryHref(returnPath || home)
     },
     {
       id: "public-site",
