@@ -83,7 +83,10 @@ const profileCard = read("components/parent/parent-sitter-profile-card.tsx");
 const parentProfile = read("app/parent/sitter/[sitterId]/page.tsx");
 assert.match(profileCard, /showIntroductoryInquiry = false/);
 assert.doesNotMatch(parentProfile, /showIntroductoryInquiry|פניית היכרות/);
-assert.match(read("components/sitter/public-sitter-search-card.tsx"), /maskedPhone=\{null\}/);
+assert.match(
+  read("components/sitter/public-sitter-search-card.tsx"),
+  /maskedPhone=\{sitter\.masked_phone \?\? null\}/
+);
 
 const lifecycleSrc = read("lib/chat/chat-lifecycle.ts");
 assert.match(lifecycleSrc, /CHAT_GRACE_PERIOD_MS = 24 \* 60 \* 60 \* 1000/);

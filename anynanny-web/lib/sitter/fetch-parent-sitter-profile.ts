@@ -8,6 +8,7 @@ import {
   type PublicSitterReview,
   type SitterProfilePublic
 } from "@/lib/sitter/sitter-profile";
+import { displayableMaskedPhone } from "@/lib/sitter/masked-phone-display";
 import { safeSupabaseRead } from "@/lib/supabase/safe-supabase-read";
 
 const UUID_RE =
@@ -148,7 +149,8 @@ export function normalizeSitterProfilePublic(
         "payoutPreferredMethod",
         "preferred_payout_method",
         "preferred_payment_method"
-      )
+      ),
+    masked_phone: displayableMaskedPhone(raw.masked_phone ?? raw.maskedPhone)
   };
 }
 
