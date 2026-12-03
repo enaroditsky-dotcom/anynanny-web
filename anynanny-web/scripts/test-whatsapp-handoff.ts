@@ -194,6 +194,9 @@ const publicSurfaces = [
   "lib/sitter/parent-sitter-search.ts",
   "lib/sitter/public-search-card.ts",
   "components/sitter/public-sitter-search-card.tsx",
+  "components/parent/parent-sitter-profile-card.tsx",
+  "components/parent/masked-sitter-phone.tsx",
+  "lib/sitter/masked-phone-display.ts",
   "app/parent/search/page.tsx",
   "app/parent/search/results/page.tsx",
   "app/parent/sitter/[sitterId]/page.tsx"

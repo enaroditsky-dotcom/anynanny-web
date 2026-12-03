@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
+import { MaskedSitterPhone } from "@/components/parent/masked-sitter-phone";
 import type { PublicSitterSearchCard } from "@/lib/sitter/sitter-profile";
 import {
   ExpertServiceBadge,
@@ -65,15 +66,14 @@ function SearchCardRatingBox({ sitter }: { sitter: PublicSitterSearchCard }) {
   );
 }
 
-function SearchCardDetails({
+function SearchCardFacts({
   serviceKinds,
   experienceLabel,
   isExpertCard,
   hasCar,
   languagesLabel,
   serviceAreas,
-  rateLabel,
-  bio
+  rateLabel
 }: {
   serviceKinds: ExpertServiceKind[];
   experienceLabel: string;
@@ -82,7 +82,6 @@ function SearchCardDetails({
   languagesLabel: string | null;
   serviceAreas: string;
   rateLabel: string;
-  bio: string | null;
 }) {
   return (
     <>
@@ -118,10 +117,15 @@ function SearchCardDetails({
       >
         {rateLabel}
       </p>
-      <p className="mt-1.5 line-clamp-3 text-sm leading-snug text-slate-700" dir="rtl">
-        {bioExcerpt(bio) || "—"}
-      </p>
     </>
+  );
+}
+
+function SearchCardBio({ bio }: { bio: string | null }) {
+  return (
+    <p className="mt-1.5 line-clamp-3 text-sm leading-snug text-slate-700" dir="rtl">
+      {bioExcerpt(bio) || "—"}
+    </p>
   );
 }
 
@@ -149,61 +153,69 @@ export function PublicSitterSearchCardLink({
     service_types: sitter.service_types
   });
   const languagesLabel = formatPublicLanguagesLabel(sitter.languages);
-  const details = (
-    <SearchCardDetails
-      serviceKinds={serviceKinds}
-      experienceLabel={experienceLabel}
-      isExpertCard={isExpertCard}
-      hasCar={sitter.has_car}
-      languagesLabel={languagesLabel}
-      serviceAreas={serviceAreas}
-      rateLabel={rateLabel}
-      bio={sitter.bio}
-    />
-  );
+  const facts = {
+    serviceKinds,
+    experienceLabel,
+    isExpertCard,
+    hasCar: sitter.has_car,
+    languagesLabel,
+    serviceAreas,
+    rateLabel
+  };
+  const lockedPhone = () => <MaskedSitterPhone variant="search" maskedPhone={null} />;
 
   return (
-    <Link
-      href={profileHref}
-      className="block overflow-x-hidden rounded-2xl border border-navy-header/12 bg-white p-3 shadow-soft transition hover:border-navy-header/25 hover:shadow-md active:scale-[0.99]"
-    >
-      <div className="flex min-w-0 items-start justify-between gap-2 overflow-x-hidden sm:hidden" dir="rtl">
-        <div className="min-w-0 flex-1 overflow-hidden text-right">
-          <p className="line-clamp-2 min-w-0 max-w-full overflow-hidden break-words text-[2rem] font-bold leading-tight text-[#001F3F]">
-            {title}
-          </p>
-          {sitter.nanny_serial ? (
-            <p className="mt-0.5 truncate whitespace-nowrap text-xs font-medium text-slate-500">
-              {sitter.nanny_serial}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 flex-col items-stretch gap-1.5 self-start">
-          <SearchCardRatingBox sitter={sitter} />
-          {sitter.identity_verified ? (
-            <VerifiedUserBadge
-              size="xs"
-              stacked
-              className="w-full justify-center overflow-hidden"
-              label={VERIFIED_IDENTITY_LABEL}
-            />
-          ) : null}
-        </div>
-      </div>
-
-      <div className="mt-2 min-w-0 overflow-x-hidden sm:hidden" dir="rtl">
-        {details}
+    <article className="overflow-x-hidden rounded-2xl border border-navy-header/12 bg-white p-3 shadow-soft transition hover:border-navy-header/25 hover:shadow-md">
+      <div className="sm:hidden" dir="rtl">
+        <Link href={profileHref} className="block overflow-x-hidden active:scale-[0.99]">
+          <div className="flex min-w-0 items-start justify-between gap-2 overflow-x-hidden">
+            <div className="min-w-0 flex-1 overflow-hidden text-right">
+              <p className="line-clamp-2 min-w-0 max-w-full overflow-hidden break-words text-[2rem] font-bold leading-tight text-[#001F3F]">
+                {title}
+              </p>
+              {sitter.nanny_serial ? (
+                <p className="mt-0.5 truncate whitespace-nowrap text-xs font-medium text-slate-500">
+                  {sitter.nanny_serial}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 flex-col items-stretch gap-1.5 self-start">
+              <SearchCardRatingBox sitter={sitter} />
+              {sitter.identity_verified ? (
+                <VerifiedUserBadge
+                  size="xs"
+                  stacked
+                  className="w-full justify-center overflow-hidden"
+                  label={VERIFIED_IDENTITY_LABEL}
+                />
+              ) : null}
+            </div>
+          </div>
+          <div className="mt-2 min-w-0 overflow-x-hidden">
+            <SearchCardFacts {...facts} />
+          </div>
+        </Link>
+        {lockedPhone()}
+        <Link href={profileHref} className="block">
+          <SearchCardBio bio={sitter.bio} />
+        </Link>
       </div>
 
       <div className="hidden flex-row-reverse items-start justify-between gap-3 sm:flex">
         <div className="min-w-0 flex-1 text-right">
-          <p className="text-base font-bold text-[#001F3F]">{title}</p>
-          {sitter.nanny_serial ? (
-            <p className="mt-0.5 text-xs font-medium text-slate-500">{sitter.nanny_serial}</p>
-          ) : null}
-          {details}
+          <Link href={profileHref} className="block">
+            <p className="text-base font-bold text-[#001F3F]">{title}</p>
+            {sitter.nanny_serial ? (
+              <p className="mt-0.5 text-xs font-medium text-slate-500">{sitter.nanny_serial}</p>
+            ) : null}
+            <SearchCardFacts {...facts} />
+          </Link>
+          {lockedPhone()}
+          <Link href={profileHref} className="block">
+            <SearchCardBio bio={sitter.bio} />
+          </Link>
         </div>
-        <div className="flex shrink-0 flex-col items-stretch gap-1.5 self-start">
+        <Link href={profileHref} className="flex shrink-0 flex-col items-stretch gap-1.5 self-start">
           <SearchCardRatingBox sitter={sitter} />
           {sitter.identity_verified ? (
             <VerifiedUserBadge
@@ -213,9 +225,11 @@ export function PublicSitterSearchCardLink({
               label={VERIFIED_IDENTITY_LABEL}
             />
           ) : null}
-        </div>
+        </Link>
       </div>
-      <p className="mt-2 text-right text-xs font-semibold text-emerald-700">פרופיל וחוות דעת ←</p>
-    </Link>
+      <Link href={profileHref} className="mt-2 block text-right text-xs font-semibold text-emerald-700">
+        פרופיל וחוות דעת ←
+      </Link>
+    </article>
   );
 }
