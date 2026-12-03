@@ -680,6 +680,13 @@ export type SitterProfilePublic = {
   identity_verified?: boolean;
 
   /**
+   * Already-masked contact mobile from profiles.phone (`054-123-4***`).
+   * Absent or null when the stored number is missing or invalid.
+   * Never a full number, and never a payout phone.
+   */
+  masked_phone?: string | null;
+
+  /**
    * Preferred receiving destination kind
    * (`bit` | `paybox` | `bank` | `card` | `cash`) when the public payload includes it.
    * Never phones, links, or account numbers.
@@ -722,6 +729,13 @@ export type PublicSitterSearchCard = {
 
   /** Display-only: profiles.identity_verification_status = verified. */
   identity_verified?: boolean;
+
+  /**
+   * Already-masked contact mobile from profiles.phone (`054-123-4***`).
+   * Absent or null when the stored number is missing or invalid.
+   * Never a full number, and never a payout phone.
+   */
+  masked_phone?: string | null;
 
   /** Service specialties offered (`babysitter`, consultants, doula). */
   service_types?: string[] | null;

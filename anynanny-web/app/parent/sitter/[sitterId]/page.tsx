@@ -207,7 +207,8 @@ export default function ParentSitterProfileView() {
             hasCar: profile.has_car,
             preferredPaymentLabel,
             bio: profile.bio,
-            reviews
+            reviews,
+            maskedPhone: profile.masked_phone ?? null
           }}
           backHref={backHref}
           backLabel={backLabel}

@@ -14,6 +14,7 @@
     "test:sitter-ownership": "node scripts/test-sitter-discovery-ownership.mjs",
     "test:sitter-profiles-private": "npx --yes tsx scripts/test-sitter-profiles-private-select.ts",
     "test:public-sitter-rpc-avatar": "npx --yes tsx scripts/test-public-sitter-rpc-avatar-source.ts",
+    "test:public-sitter-masked-phone": "npx --yes tsx scripts/test-public-sitter-masked-phone.ts",
     "test:drop-obsolete-sitter-search-overload": "npx --yes tsx scripts/test-drop-obsolete-public-sitter-search-overload.ts",
     "test:sitter-full-name-privacy": "npx --yes tsx scripts/test-respect-sitter-full-name-privacy.ts",
     "test:parent-pending-sitter-approval": "npx --yes tsx scripts/test-parent-pending-sitter-approval-view.ts",

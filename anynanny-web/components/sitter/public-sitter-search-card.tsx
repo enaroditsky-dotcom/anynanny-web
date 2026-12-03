@@ -162,7 +162,9 @@ export function PublicSitterSearchCardLink({
     serviceAreas,
     rateLabel
   };
-  const lockedPhone = () => <MaskedSitterPhone variant="search" maskedPhone={null} />;
+  const lockedPhone = () => (
+    <MaskedSitterPhone variant="search" maskedPhone={sitter.masked_phone ?? null} />
+  );
 
   return (
     <article className="overflow-x-hidden rounded-2xl border border-navy-header/12 bg-white p-3 shadow-soft transition hover:border-navy-header/25 hover:shadow-md">
