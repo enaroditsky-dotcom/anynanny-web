@@ -81,8 +81,10 @@ for (const file of publicSurfaces) {
 
 const profileCard = read("components/parent/parent-sitter-profile-card.tsx");
 const parentProfile = read("app/parent/sitter/[sitterId]/page.tsx");
-assert.match(profileCard, /showIntroductoryInquiry = false/);
-assert.doesNotMatch(parentProfile, /showIntroductoryInquiry|פניית היכרות/);
+assert.match(profileCard, /תיאום משמרת/);
+assert.match(profileCard, /פניית היכרות/);
+assert.match(parentProfile, /contact-phone/);
+assert.doesNotMatch(parentProfile, /tel:|wa\.me|whatsapp/);
 assert.match(
   read("components/sitter/public-sitter-search-card.tsx"),
   /maskedPhone=\{sitter\.masked_phone \?\? null\}/

@@ -59,6 +59,7 @@ export function privacySafeBodyForKind(
     return favoriteSitterNotificationBody(payload?.family_last_name);
   }
   if (kind === "admin_broadcast") return "יש לכם הודעה חדשה מ-AnyNanny";
+  if (kind === "introductory_inquiry") return "יש עדכון לפניית היכרות";
   return KIND_BODY[kind] ?? "יש לכם עדכון חדש ב-AnyNanny";
 }
 

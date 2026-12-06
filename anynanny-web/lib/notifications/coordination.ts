@@ -36,7 +36,8 @@ export const OPERATIONAL_CARD_NOTIFICATION_KINDS = [
   "payment_received",
   "shift_end_reminder",
   "missed_shift_clarification",
-  "admin_broadcast"
+  "admin_broadcast",
+  "introductory_inquiry"
 ] as const satisfies readonly CanonicalNotificationKind[];
 
 export const GLOBAL_OPERATIONAL_NOTIFICATION_KINDS = [
@@ -96,7 +97,8 @@ const OPERATIONAL_FALLBACK_TITLE: Record<OperationalCardNotificationKind, string
   payment_received: "תשלום התקבל",
   shift_end_reminder: "המשמרת מסתיימת בעוד 30 דקות",
   missed_shift_clarification: "המשמרת לא התקיימה",
-  admin_broadcast: "הודעת מערכת"
+  admin_broadcast: "הודעת מערכת",
+  introductory_inquiry: "פניית היכרות"
 };
 
 export function isCoordinationNotificationKind(value: string): value is CoordinationNotificationKind {
@@ -142,6 +144,7 @@ export function operationalCardActionLabel(
     const label = String(payload?.cta_label ?? "").trim();
     return label || "לפרטים";
   }
+  if (kind === "introductory_inquiry") return "לפנייה";
   if (kind === "payment_received") return "לארנק";
   if (
     kind === "manual_payment_confirmed" ||

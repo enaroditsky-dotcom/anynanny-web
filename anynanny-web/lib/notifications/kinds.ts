@@ -25,6 +25,7 @@ export const CANONICAL_NOTIFICATION_KINDS = [
   "manual_payment_resolved_reported",
   "admin_broadcast",
   "favorite_sitter_added",
+  "introductory_inquiry",
 ] as const;
 
 export type CanonicalNotificationKind =
@@ -70,6 +71,7 @@ export type CanonicalNotificationPayload = {
   gateway?: string | null;
   payment_method?: string | null;
   favorite_id?: string | null;
+  inquiry_id?: string | null;
   family_last_name?: string | null;
   cta_route?: string | null;
   cta_label?: string | null;
@@ -96,6 +98,7 @@ export function notificationDedupeKey(
     hypApprovalId?: string | null;
     resolvedAt?: string | null;
     favoriteId?: string | null;
+    inquiryId?: string | null;
   }
 ): string | null {
   if (kind === "chat_message") return ids.messageId?.trim() || null;
@@ -119,6 +122,7 @@ export function notificationDedupeKey(
   }
 
   if (kind === "favorite_sitter_added") return ids.favoriteId?.trim() || null;
+  if (kind === "introductory_inquiry") return ids.inquiryId?.trim() || null;
 
   if (kind === "manual_payment_confirmed") {
     const bookingId = ids.bookingId?.trim();
@@ -192,6 +196,12 @@ export function notificationHrefForKind(
   }
 
   if (kind === "favorite_sitter_added") return "/sitter/dashboard";
+
+  if (kind === "introductory_inquiry") {
+    if (role === "sitter") return "/sitter/inquiries";
+    const sitterId = String(payload.sitter_id ?? "").trim();
+    return sitterId ? `/parent/sitter/${encodeURIComponent(sitterId)}` : "/parent/dashboard";
+  }
 
   if (kind === "shift_confirmed") {
     return calendarBookingHref("/sitter/shifts", bookingId);

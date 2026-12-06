@@ -44,7 +44,8 @@ assert.deepEqual(
     "payment_received",
     "shift_end_reminder",
     "missed_shift_clarification",
-    "admin_broadcast"
+    "admin_broadcast",
+    "introductory_inquiry"
   ]
 );
 assert.equal(isGlobalOperationalNotificationKind("payment_required"), false);
