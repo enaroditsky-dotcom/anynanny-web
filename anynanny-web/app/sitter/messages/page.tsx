@@ -141,6 +141,9 @@ function SitterMessagesInner() {
       {!parentIdFromQuery ? (
         <>
           <AnynannySystemConversation />
+          <a href="/sitter/inquiries" className="inline-flex min-h-11 items-center text-sm font-bold text-[#001F3F] underline">
+            פניות היכרות
+          </a>
           <SitterBookingChatInbox />
         </>
       ) : null}

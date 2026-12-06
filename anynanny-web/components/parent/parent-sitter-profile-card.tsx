@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { ArrowRight, Calendar, ChevronDown, Star, User, Wallet } from "lucide-react";
 import { ProfileImage } from "@/components/profile/profile-image";
+import { GrantedSitterPhone } from "@/components/parent/granted-sitter-phone";
 import { MaskedSitterPhone } from "@/components/parent/masked-sitter-phone";
+import { INQUIRY_BODY_MAX, inquiryBodyError, type InquiryStatus } from "@/lib/inquiries/messages";
 import type { PublicSitterReview } from "@/lib/sitter/sitter-profile";
 
 export const PARENT_SITTER_PROFILE_CALENDAR_CLASS =
@@ -28,6 +30,8 @@ export type ParentSitterProfileCardModel = {
   reviews: PublicSitterReview[];
   /** Already-masked display text. Omit when the server has no masked value. */
   maskedPhone?: string | null;
+  /** Full display number, only after the disclosure route granted it. */
+  grantedPhone?: string | null;
 };
 
 type ParentSitterProfileCardProps = {
@@ -42,8 +46,8 @@ type ParentSitterProfileCardProps = {
   bookingBusy: boolean;
   onBook: () => void;
   bookingNotice?: ReactNode;
-  /** Dev preview only. Real profiles leave this off until inquiry submission exists. */
-  showIntroductoryInquiry?: boolean;
+  inquiryStatus?: InquiryStatus | null;
+  onSubmitInquiry: (body: string) => Promise<{ ok: boolean; message: string }>;
 };
 
 function formatReviewDate(iso: string): string {
@@ -122,10 +126,14 @@ export function ParentSitterProfileCard({
   bookingBusy,
   onBook,
   bookingNotice = null,
-  showIntroductoryInquiry = false
+  inquiryStatus = null,
+  onSubmitInquiry
 }: ParentSitterProfileCardProps) {
   const [reviewsOpen, setReviewsOpen] = useState(false);
-  const [inquiryNotice, setInquiryNotice] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [inquiryBody, setInquiryBody] = useState("");
+  const [inquiryMessage, setInquiryMessage] = useState<string | null>(null);
+  const [inquiryBusy, setInquiryBusy] = useState(false);
   const writtenReviews = model.reviews.filter((review) => String(review.comment ?? "").trim().length > 0);
 
   return (
@@ -173,7 +181,11 @@ export function ParentSitterProfileCard({
         </div>
 
         <div className="space-y-1 border-t border-slate-100 pt-2">
-          <MaskedSitterPhone variant="profile" maskedPhone={model.maskedPhone ?? null} />
+          {model.grantedPhone ? (
+            <GrantedSitterPhone phone={model.grantedPhone} />
+          ) : (
+            <MaskedSitterPhone variant="profile" maskedPhone={model.maskedPhone ?? null} />
+          )}
           <ProfileFact label="גיל" value={ageValue(model.ageLabel)} />
           <ProfileFact label="ניסיון" value={model.experienceLabel} />
           <ProfileFact label="שפות" value={model.languagesLabel ?? "לא צוין"} />
@@ -182,7 +194,7 @@ export function ParentSitterProfileCard({
           <ProfileFact label="תעריף שעתי" value={model.rateLabel} />
         </div>
 
-        <div className={showIntroductoryInquiry ? "grid grid-cols-2 gap-2" : undefined}>
+        <div className="grid grid-cols-2 gap-2">
           <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
@@ -196,29 +208,71 @@ export function ParentSitterProfileCard({
             </button>
             <ActionHelp align="right" text="לבקש לשריין תאריך ושעות, בכפוף לאישור הבייביסיטרית" />
           </div>
-          {showIntroductoryInquiry ? (
-            <div className="flex min-w-0 items-center gap-1">
-              <button
-                type="button"
-                aria-expanded={inquiryNotice}
-                aria-controls="introductory-inquiry-notice"
-                onClick={() => setInquiryNotice(true)}
-                className="flex min-h-11 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-2xl border-2 border-[#C5A059] bg-[#FFF8E8] px-1.5 text-[13px] font-bold text-[#001F3F] transition hover:bg-[#FFF3D6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A059] active:scale-[0.99]"
-              >
-                פניית היכרות
-              </button>
-              <ActionHelp align="left" text="להכיר ולשאול שאלות, בלי להזמין משמרת" />
-            </div>
-          ) : null}
+          <div className="flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              aria-expanded={composerOpen}
+              aria-controls="introductory-inquiry-composer"
+              onClick={() => setComposerOpen(true)}
+              className="flex min-h-11 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-2xl border-2 border-[#C5A059] bg-[#FFF8E8] px-1.5 text-[13px] font-bold text-[#001F3F] transition hover:bg-[#FFF3D6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A059] active:scale-[0.99]"
+            >
+              פניית היכרות
+            </button>
+            <ActionHelp align="left" text="להכיר ולשאול שאלות, בלי להזמין משמרת" />
+          </div>
         </div>
-        {showIntroductoryInquiry && inquiryNotice ? (
-          <p
-            id="introductory-inquiry-notice"
-            className="rounded-xl border border-[#C5A059]/50 bg-[#FFF8E8] px-3 py-2 text-right text-sm font-bold leading-snug text-[#5C4314]"
-            role="status"
+        {composerOpen ? (
+          <form
+            id="introductory-inquiry-composer"
+            className="space-y-2 rounded-xl border border-[#C5A059]/50 bg-[#FFF8E8] px-3 py-2 text-right"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const invalid = inquiryBodyError(inquiryBody);
+              if (invalid) {
+                setInquiryMessage(invalid);
+                return;
+              }
+              setInquiryBusy(true);
+              void onSubmitInquiry(inquiryBody.trim())
+                .then((result) => {
+                  setInquiryMessage(result.message);
+                  if (result.ok) setInquiryBody("");
+                })
+                .finally(() => setInquiryBusy(false));
+            }}
           >
-            פניית היכרות תהיה זמינה בקרוב.
-          </p>
+            {inquiryStatus === "open" ? (
+              <p className="text-sm font-bold text-[#5C4314]" role="status">
+                הפנייה ממתינה לתשובה.
+              </p>
+            ) : (
+              <>
+                <label className="block text-sm font-bold text-[#5C4314]" htmlFor="introductory-inquiry-body">
+                  פניית היכרות
+                </label>
+                <textarea
+                  id="introductory-inquiry-body"
+                  value={inquiryBody}
+                  maxLength={INQUIRY_BODY_MAX}
+                  rows={4}
+                  onChange={(event) => setInquiryBody(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#001F3F]"
+                />
+                <button
+                  type="submit"
+                  disabled={inquiryBusy}
+                  className="min-h-11 w-full rounded-xl bg-[#001F3F] text-sm font-bold text-white disabled:opacity-70"
+                >
+                  שליחת פנייה
+                </button>
+              </>
+            )}
+            {inquiryMessage ? (
+              <p className="text-sm font-bold text-[#5C4314]" role="status">
+                {inquiryMessage}
+              </p>
+            ) : null}
+          </form>
         ) : null}
         {bookingNotice}
 

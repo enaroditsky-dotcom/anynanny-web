@@ -34,6 +34,7 @@ import { requestedShiftFromSearchParams } from "@/lib/bookings/requested-shift";
 import { preferredReceivingMethodLabel } from "@/lib/wallet/sitter-payout-methods";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isDirectBookingBlockedForUnverifiedParent } from "@/lib/trust/parent-booking-verified-gate";
+import type { InquiryStatus } from "@/lib/inquiries/messages";
 
 export default function ParentSitterProfileView() {
   const router = useRouter();
@@ -49,6 +50,9 @@ export default function ParentSitterProfileView() {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [verifiedParentBlockOpen, setVerifiedParentBlockOpen] = useState(false);
   const [bookingGateBusy, setBookingGateBusy] = useState(false);
+  const [inquiryStatus, setInquiryStatus] = useState<InquiryStatus | null>(null);
+  const [grantedPhone, setGrantedPhone] = useState<string | null>(null);
+  const [inquiryReload, setInquiryReload] = useState(0);
   const fromBroadcast = searchParams.get("from") === "broadcast";
   const broadcastAlertId = (searchParams.get("alertId") ?? "").trim();
   const broadcastCity = (searchParams.get("city") ?? "").trim();
@@ -122,6 +126,35 @@ export default function ParentSitterProfileView() {
       void loadSitter();
     }
   }, [sitterId, signedIn, effectiveRole]);
+
+  useEffect(() => {
+    if (!signedIn || effectiveRole !== "parent" || !sitterId) return;
+    let cancelled = false;
+    async function loadInquiryAccess() {
+      const [inquiryRes, phoneRes] = await Promise.all([
+        fetch(`/api/parent/inquiries?sitterId=${encodeURIComponent(sitterId)}`, {
+          credentials: "same-origin",
+          cache: "no-store"
+        }),
+        fetch(`/api/parent/sitter/${encodeURIComponent(sitterId)}/contact-phone`, {
+          credentials: "same-origin",
+          cache: "no-store"
+        })
+      ]);
+      const inquiryJson = (await inquiryRes.json().catch(() => ({}))) as {
+        inquiry?: { status?: InquiryStatus } | null;
+      };
+      const phoneJson = (await phoneRes.json().catch(() => ({}))) as { phone?: string | null };
+      if (cancelled) return;
+      const status = inquiryJson.inquiry?.status;
+      setInquiryStatus(status === "open" || status === "acknowledged" || status === "declined" || status === "expired" ? status : null);
+      setGrantedPhone(typeof phoneJson.phone === "string" && phoneJson.phone.trim() ? phoneJson.phone : null);
+    }
+    void loadInquiryAccess();
+    return () => {
+      cancelled = true;
+    };
+  }, [sitterId, signedIn, effectiveRole, inquiryReload]);
 
   const displayName =
     publicSitterDisplayName(profile) || profile?.nanny_serial || "בייביסיטר";
@@ -208,7 +241,8 @@ export default function ParentSitterProfileView() {
             preferredPaymentLabel,
             bio: profile.bio,
             reviews,
-            maskedPhone: profile.masked_phone ?? null
+            maskedPhone: profile.masked_phone ?? null,
+            grantedPhone
           }}
           backHref={backHref}
           backLabel={backLabel}
@@ -229,6 +263,21 @@ export default function ParentSitterProfileView() {
           }
           paymentHeading={paymentHeading}
           bookingBusy={bookingGateBusy}
+          inquiryStatus={inquiryStatus}
+          onSubmitInquiry={async (body) => {
+            const response = await fetch("/api/parent/inquiries", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ sitterId, body })
+            });
+            const data = (await response.json().catch(() => ({}))) as { error?: string };
+            if (!response.ok) {
+              return { ok: false, message: data.error || "לא ניתן לשלוח את הפנייה." };
+            }
+            setInquiryReload((value) => value + 1);
+            return { ok: true, message: "הפנייה נשלחה." };
+          }}
           onBook={() => void openBookingOrVerifiedParentBlock()}
         />
       ) : (

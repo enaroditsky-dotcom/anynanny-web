@@ -151,11 +151,14 @@ const profilePage = read("app/parent/sitter/[sitterId]/page.tsx");
 const api = read("app/api/parent/sitter/[id]/public/route.ts");
 assert.match(searchSrc, /maskedPhone=\{sitter\.masked_phone \?\? null\}/);
 assert.match(profilePage, /maskedPhone: profile\.masked_phone \?\? null/);
-assert.doesNotMatch(profilePage, /showIntroductoryInquiry|פניית היכרות/);
+assert.match(profilePage, /\/api\/parent\/inquiries/);
+assert.match(profilePage, /contact-phone/);
 assert.match(api, /profile\.role !== "parent"/);
 assert.match(api, /get_sitter_profile_public/);
 assert.doesNotMatch(searchSrc, /tel:|wa\.me|whatsapp/);
 assert.doesNotMatch(profilePage, /tel:|wa\.me|whatsapp/);
-assert.doesNotMatch(read("components/parent/parent-sitter-profile-card.tsx"), /showIntroductoryInquiry = true/);
+assert.match(read("components/parent/parent-sitter-profile-card.tsx"), /תיאום משמרת/);
+assert.match(read("components/parent/parent-sitter-profile-card.tsx"), /פניית היכרות/);
+assert.doesNotMatch(read("components/parent/parent-sitter-profile-card.tsx"), /תהיה זמינה בקרוב/);
 
 console.log("public sitter masked phone checks passed");
