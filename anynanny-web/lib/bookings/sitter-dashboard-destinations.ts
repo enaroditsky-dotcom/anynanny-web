@@ -1,6 +1,9 @@
 /** Existing sitter shift board. `view=pending` opens the current "ממתינות לאישור" list. */
 export const SITTER_PENDING_REQUESTS_HREF = "/sitter/shifts?view=pending";
 
+/** Sitter introductory-inquiry inbox. */
+export const SITTER_INQUIRIES_HREF = "/sitter/inquiries";
+
 /** Existing shift calendar, opened on the current "משמרות השבוע" filter. */
 export const SITTER_UPCOMING_WEEK_SHIFTS_HREF = "/sitter/shifts?view=calendar&range=week";
 

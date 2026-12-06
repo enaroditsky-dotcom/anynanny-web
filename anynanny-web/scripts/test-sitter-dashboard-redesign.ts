@@ -4,11 +4,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { countSitterShiftsInCurrentWeek } from "../lib/bookings/sitter-upcoming-week-shifts";
 import {
+  SITTER_INQUIRIES_HREF,
   SITTER_PENDING_REQUESTS_HREF,
   SITTER_UPCOMING_WEEK_SHIFTS_HREF,
   sitterCalendarRangeFromParam,
   sitterShiftsBoardViewFromParam
 } from "../lib/bookings/sitter-dashboard-destinations";
+import { countOpenIntroductoryInquiriesForSitter } from "../lib/inquiries/open-count";
 import { sitterDashboardSerialLabel } from "../lib/public/sequential-display-id";
 import { todayDateISO } from "../lib/bookings/booking-date-utils";
 
@@ -58,7 +60,9 @@ assert.match(work, /בקשות שממתינות לתגובה/);
 assert.match(work, /העבודות שלי/);
 assert.match(work, /משמרות בשבוע הקרוב/);
 assert.equal(work.match(/<Link /g)?.length, 2);
-assert.match(work, /href=\{SITTER_PENDING_REQUESTS_HREF\}/);
+assert.match(work, /href=\{SITTER_INQUIRIES_HREF\}/);
+assert.match(work, /openInquiryCount/);
+assert.doesNotMatch(work, /SITTER_PENDING_REQUESTS_HREF|pendingCount/);
 assert.match(work, /href=\{SITTER_UPCOMING_WEEK_SHIFTS_HREF\}/);
 assert.match(work, /sitter-notification-bell\.png/);
 assert.match(work, /sitter-work-calendar\.png/);
@@ -71,6 +75,11 @@ assert.match(dashboard, /SitterOwnProfilePreview/);
 assert.match(dashboard, /SitterVerifiedParentsPreference/);
 assert.match(dashboard, /useSitterPendingBookingCount/);
 assert.match(dashboard, /useSitterUpcomingWeekShiftCount/);
+assert.match(dashboard, /useSitterOpenInquiryCount\(sitterId, !onboardingPending, dashboardStatsRefreshKey\)/);
+assert.match(dashboard, /openInquiryCount=\{openInquiryCount\}/);
+assert.match(dashboard, /pendingBookingCount/);
+assert.match(dashboard, /המשמרות שלי/);
+assert.doesNotMatch(dashboard, /pendingCount=\{pendingBookingCount\}|openInquiryCount=\{pendingBookingCount\}/);
 assert.match(dashboard, /data-tour="sitter-home"/);
 assert.doesNotMatch(dashboard, /מקום לפרסום|בקרוב|קופון|מבצעים|href="\/sitter\/shifts"/);
 assert.doesNotMatch(dashboard, /BookShiftModal|UserSafetyActions/);
@@ -87,6 +96,7 @@ assert.doesNotMatch(parentDashboard, /SitterWorkCenter|SitterProfileBoostBanner|
 assert.match(shiftsPage, /sitterShiftsBoardViewFromParam/);
 assert.match(shiftsPage, /sitterCalendarRangeFromParam/);
 assert.equal(SITTER_PENDING_REQUESTS_HREF, "/sitter/shifts?view=pending");
+assert.equal(SITTER_INQUIRIES_HREF, "/sitter/inquiries");
 assert.equal(SITTER_UPCOMING_WEEK_SHIFTS_HREF, "/sitter/shifts?view=calendar&range=week");
 assert.equal(sitterShiftsBoardViewFromParam("pending"), "pending");
 assert.equal(sitterShiftsBoardViewFromParam("nope"), "calendar");
@@ -117,5 +127,41 @@ assert.equal(
   ]),
   0
 );
+
+const inquiryCountHook = read("lib/inquiries/use-sitter-open-inquiry-count.ts");
+assert.match(inquiryCountHook, /list_my_inquiries/);
+assert.match(inquiryCountHook, /refreshKey/);
+assert.match(inquiryCountHook, /visibilitychange/);
+assert.match(inquiryCountHook, /countOpenIntroductoryInquiriesForSitter/);
+
+const nowMs = Date.parse("2026-12-06T12:00:00.000Z");
+function inquiryRow(id: string, sitterId: string, status: string, expiresAt: string) {
+  return {
+    id,
+    sitter_id: sitterId,
+    status,
+    body: "שלום",
+    created_at: "2026-12-01T00:00:00.000Z",
+    expires_at: expiresAt,
+    counterpart_name: "דנה"
+  };
+}
+assert.equal(
+  countOpenIntroductoryInquiriesForSitter(
+    [
+      inquiryRow("open-1", "sitter-1", "open", "2026-12-08T12:00:00.000Z"),
+      inquiryRow("open-2", "sitter-1", "open", "2026-12-09T12:00:00.000Z"),
+      inquiryRow("acked", "sitter-1", "acknowledged", "2026-12-08T12:00:00.000Z"),
+      inquiryRow("declined", "sitter-1", "declined", "2026-12-08T12:00:00.000Z"),
+      inquiryRow("expired-status", "sitter-1", "expired", "2026-12-08T12:00:00.000Z"),
+      inquiryRow("expired-time", "sitter-1", "open", "2026-12-05T12:00:00.000Z"),
+      inquiryRow("other-sitter", "sitter-2", "open", "2026-12-08T12:00:00.000Z")
+    ],
+    "sitter-1",
+    nowMs
+  ),
+  2
+);
+assert.equal(countOpenIntroductoryInquiriesForSitter([], "sitter-1", nowMs), 0);
 
 console.log("sitter dashboard redesign checks passed.");

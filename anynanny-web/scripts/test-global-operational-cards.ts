@@ -9,6 +9,7 @@ import {
   OPERATIONAL_EVENT_POPUP_DURATION_MS,
   isGlobalOperationalNotificationKind,
   operationalCardActionLabel,
+  shouldAutoDismissOperationalPopup,
   shouldPresentOperationalEventPopup
 } from "../lib/notifications/coordination";
 import {
@@ -122,6 +123,11 @@ assert.match(ui, /isOperationalCardsSuppressedRoute/);
 assert.match(ui, /visibleItems/);
 assert.match(ui, /fetchUnreadAdminBroadcastNotifications/);
 assert.match(ui, /fetchUnreadPaymentCompletionNotifications/);
+assert.match(ui, /fetchUnreadOpenIntroductoryInquiryNotifications/);
+assert.match(ui, /mergeSitterIntroductoryInquiryNotifications/);
+assert.match(ui, /shouldAutoDismissOperationalPopup/);
+assert.match(ui, /\/sitter\/inquiries/);
+assert.match(ui, /kind: "introductory_inquiry"/);
 assert.doesNotMatch(ui, /isOperationalCardsSuppressedRoute\(pathname\)\) return null/);
 assert.doesNotMatch(ui, /fetchUnreadCoordinationNotifications/);
 assert.doesNotMatch(ui, /event: "\*"/);
@@ -143,6 +149,114 @@ assert.doesNotMatch(ui, /\[userId, isLoading, reload\]/);
 assert.doesNotMatch(ui, /if \(suppressCards\)[\s\S]{0,80}markNotificationsRead/);
 
 assert.equal(OPERATIONAL_EVENT_POPUP_DURATION_MS, 8000);
+assert.equal(shouldAutoDismissOperationalPopup({ kind: "booking_approved" }), true);
+assert.equal(
+  shouldAutoDismissOperationalPopup({ kind: "manual_payment_confirmed", payload: { status: "paid" } }),
+  true
+);
+assert.equal(shouldAutoDismissOperationalPopup({ kind: "admin_broadcast" }), false);
+assert.equal(
+  shouldAutoDismissOperationalPopup({
+    kind: "introductory_inquiry",
+    payload: { status: "open", inquiry_id: "inq-1" }
+  }),
+  false
+);
+assert.equal(
+  shouldAutoDismissOperationalPopup({
+    kind: "introductory_inquiry",
+    payload: { status: "acknowledged", inquiry_id: "inq-1" }
+  }),
+  true
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/sitter/dashboard",
+    kind: "introductory_inquiry",
+    dedupeKey: "inq-1",
+    payload: { status: "open", inquiry_id: "inq-1" }
+  }),
+  true
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/sitter/dashboard",
+    kind: "booking_request"
+  }),
+  false
+);
+assert.equal(
+  applyOperationalEventPopupChange(
+    [],
+    {
+      eventType: "INSERT",
+      new: {
+        id: "live-inquiry",
+        kind: "introductory_inquiry",
+        title: "פניית היכרות",
+        body: "התקבלה פניית היכרות חדשה.",
+        payload: { inquiry_id: "inq-1", status: "open", sitter_id: "sitter-1" },
+        dedupe_key: "inq-1",
+        created_at: "2026-12-06T10:00:00.000Z",
+        read_at: null
+      }
+    },
+    "/sitter/dashboard"
+  ).length,
+  1
+);
+const inquiryBesideBooking = applyOperationalEventPopupChange(
+  [
+    {
+      id: "n-approved",
+      kind: "booking_approved",
+      title: "הבייביסיטר אישרה את המשמרת!",
+      body: "",
+      payload: { booking_id: "b1" },
+      created_at: "2026-12-06T09:00:00.000Z",
+      read_at: null,
+      dedupe_key: "b1"
+    }
+  ],
+  {
+    eventType: "INSERT",
+    new: {
+      id: "live-inquiry",
+      kind: "introductory_inquiry",
+      title: "פניית היכרות",
+      body: "התקבלה פניית היכרות חדשה.",
+      payload: { inquiry_id: "inq-1", status: "open", sitter_id: "sitter-1" },
+      dedupe_key: "inq-1",
+      created_at: "2026-12-06T10:00:00.000Z",
+      read_at: null
+    }
+  },
+  "/sitter/profile"
+);
+assert.equal(inquiryBesideBooking.filter((row) => row.kind === "introductory_inquiry").length, 1);
+assert.equal(inquiryBesideBooking.some((row) => row.kind === "booking_approved"), true);
+const duplicateInquiry = applyOperationalEventPopupChange(
+  inquiryBesideBooking,
+  {
+    eventType: "INSERT",
+    new: {
+      id: "live-inquiry-2",
+      kind: "introductory_inquiry",
+      title: "פניית היכרות",
+      body: "התקבלה פניית היכרות חדשה.",
+      payload: { inquiry_id: "inq-1", status: "open", sitter_id: "sitter-1" },
+      dedupe_key: "inq-1",
+      created_at: "2026-12-06T10:05:00.000Z",
+      read_at: null
+    }
+  },
+  "/sitter/profile"
+);
+assert.equal(duplicateInquiry.filter((row) => row.kind === "introductory_inquiry").length, 1);
+assert.equal(duplicateInquiry.find((row) => row.kind === "introductory_inquiry")?.id, "live-inquiry-2");
+assert.equal(duplicateInquiry.some((row) => row.kind === "booking_approved"), true);
 assert.equal(
   shouldPresentOperationalEventPopup({
     eventType: "INSERT",

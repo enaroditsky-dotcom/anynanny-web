@@ -53,22 +53,35 @@ import {
   coordinationChatHref,
   coordinationScheduleLabel,
   fetchUnreadAdminBroadcastNotifications,
+  fetchUnreadOpenIntroductoryInquiryNotifications,
   fetchUnreadPaymentCompletionNotifications,
   isAdminBroadcastNotificationKind,
   isCoordinationNotificationKind,
   isGlobalOperationalNotificationKind,
   operationalCardActionLabel,
   OPERATIONAL_EVENT_POPUP_DURATION_MS,
+  shouldAutoDismissOperationalPopup,
   shouldPersistOperationalCardRead,
   type CoordinationNotification
 } from "@/lib/notifications/coordination";
-import { isOperationalCardsSuppressedRoute } from "@/lib/notifications/operational-card-routes";
+import {
+  isOpenIntroductoryInquiryNotification,
+  mergeSitterIntroductoryInquiryNotifications
+} from "@/lib/notifications/introductory-inquiry-notifications";
+import {
+  isOperationalCardsSuppressedRoute,
+  normalizeOperationalCardPathname
+} from "@/lib/notifications/operational-card-routes";
 import { markNotificationsReadBestEffort } from "@/lib/notifications/read-state";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { removeRealtimeChannel, subscribePostgresChanges } from "@/lib/supabase/subscribe-postgres-changes";
 
-function keepsOperationalCardOnDashboard(kind: CoordinationNotification["kind"]): boolean {
-  return isAdminBroadcastNotificationKind(kind) || kind === "manual_payment_confirmed";
+function keepsOperationalCardOnDashboard(row: CoordinationNotification): boolean {
+  return (
+    isAdminBroadcastNotificationKind(row.kind) ||
+    row.kind === "manual_payment_confirmed" ||
+    isOpenIntroductoryInquiryNotification(row)
+  );
 }
 
 function toneForKind(kind: CoordinationNotification["kind"]): "emerald" | "amber" | "rose" {
@@ -121,6 +134,9 @@ function IconForKind({ kind }: { kind: CoordinationNotification["kind"] }) {
   }
   if (kind === "shift_end_reminder") {
     return <Clock3 className={className} aria-hidden />;
+  }
+  if (kind === "introductory_inquiry") {
+    return <MessageCircle className={className} aria-hidden />;
   }
   return <CalendarCheck2 className={className} aria-hidden />;
 }
@@ -214,18 +230,22 @@ export function GlobalCoordinationNotifications() {
     [clearDismissTimer, userId]
   );
 
-  const scheduleDismiss = useCallback(
-    (id: string, kind?: string) => {
-      if (isAdminBroadcastNotificationKind(kind)) return;
-      if (dismissTimersRef.current.has(id)) return;
-      const timer = setTimeout(() => {
-        dismissTimersRef.current.delete(id);
-        setItems((prev) => prev.filter((row) => row.id !== id));
-      }, OPERATIONAL_EVENT_POPUP_DURATION_MS);
-      dismissTimersRef.current.set(id, timer);
-    },
-    []
-  );
+  const scheduleDismiss = useCallback((id: string, row?: Pick<CoordinationNotification, "kind" | "payload">) => {
+    if (
+      !shouldAutoDismissOperationalPopup({
+        kind: row?.kind,
+        payload: row?.payload
+      })
+    ) {
+      return;
+    }
+    if (dismissTimersRef.current.has(id)) return;
+    const timer = setTimeout(() => {
+      dismissTimersRef.current.delete(id);
+      setItems((prev) => prev.filter((item) => item.id !== id));
+    }, OPERATIONAL_EVENT_POPUP_DURATION_MS);
+    dismissTimersRef.current.set(id, timer);
+  }, []);
 
   useEffect(() => {
     answeredQuestionIdsRef.current = new Set();
@@ -250,7 +270,7 @@ export function GlobalCoordinationNotifications() {
 
   useEffect(() => {
     if (!isOperationalCardsSuppressedRoute(pathname)) return;
-    setItems((prev) => prev.filter((row) => keepsOperationalCardOnDashboard(row.kind)));
+    setItems((prev) => prev.filter((row) => keepsOperationalCardOnDashboard(row)));
     for (const [id, timer] of [...dismissTimersRef.current.entries()]) {
       clearTimeout(timer);
       dismissTimersRef.current.delete(id);
@@ -258,19 +278,35 @@ export function GlobalCoordinationNotifications() {
   }, [pathname]);
 
   useEffect(() => {
+    if (role !== "sitter" || normalizeOperationalCardPathname(pathname) !== "/sitter/inquiries" || !userId) return;
+    setItems((prev) => prev.filter((row) => !isOpenIntroductoryInquiryNotification(row)));
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      void markNotificationsReadBestEffort(supabase, userId, { kind: "introductory_inquiry" });
+    }
+  }, [pathname, role, userId]);
+
+  useEffect(() => {
     if (!userId || isLoading) return;
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
     let cancelled = false;
+    const loadHistoricalInquiries =
+      role === "sitter" && normalizeOperationalCardPathname(pathname) === "/sitter/dashboard";
     const load = () => {
       void refreshUnansweredBroadcastQuestions();
+      const inquiryRequest =
+        role === "sitter"
+          ? fetchUnreadOpenIntroductoryInquiryNotifications(supabase, userId)
+          : Promise.resolve(null);
       void Promise.all([
         fetchUnreadAdminBroadcastNotifications(supabase, userId),
-        fetchUnreadPaymentCompletionNotifications(supabase, userId)
+        fetchUnreadPaymentCompletionNotifications(supabase, userId),
+        inquiryRequest
       ]).then((results) => {
         if (cancelled) return;
-        const [broadcasts] = results;
+        const [broadcasts, payments, inquiries] = results;
         if (!broadcasts.error) {
           rememberBroadcastArrival(arrivalSoundRef, {
             userId,
@@ -287,7 +323,6 @@ export function GlobalCoordinationNotifications() {
           );
         }
         setItems((prev) => {
-          const [, payments] = results;
           const next = new Map<string, CoordinationNotification>();
           for (const row of prev) {
             if (isAdminBroadcastNotificationKind(row.kind)) continue;
@@ -304,7 +339,17 @@ export function GlobalCoordinationNotifications() {
           if (!payments.error) {
             for (const row of payments.notifications) next.set(row.id, row);
           }
-          return collapsePaymentCompletionCards([...next.values()]);
+          let rows = collapsePaymentCompletionCards([...next.values()]);
+          if (role === "sitter" && inquiries && !inquiries.error) {
+            rows = collapsePaymentCompletionCards(
+              mergeSitterIntroductoryInquiryNotifications({
+                current: rows,
+                loaded: inquiries.notifications,
+                loadHistorical: loadHistoricalInquiries
+              })
+            );
+          }
+          return rows;
         });
       });
     };
@@ -320,7 +365,7 @@ export function GlobalCoordinationNotifications() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onVisible);
     };
-  }, [userId, isLoading, lookupRetry, pathname, inboxRefresh]);
+  }, [userId, isLoading, lookupRetry, pathname, inboxRefresh, role]);
 
   useEffect(() => {
     if (!userId || isLoading) return;
@@ -386,7 +431,7 @@ export function GlobalCoordinationNotifications() {
             const next = applyOperationalEventPopupChange(prev, payload, pathnameRef.current);
             for (const row of next) {
               if (!prev.some((existing) => existing.id === row.id)) {
-                scheduleDismiss(row.id, row.kind);
+                scheduleDismiss(row.id, row);
               }
             }
             return next;
@@ -435,7 +480,7 @@ export function GlobalCoordinationNotifications() {
   );
 
   const routeItems = isOperationalCardsSuppressedRoute(pathname)
-    ? items.filter((row) => keepsOperationalCardOnDashboard(row.kind))
+    ? items.filter((row) => keepsOperationalCardOnDashboard(row))
     : items;
   const visibleItems = collapsePaymentCompletionCards(routeItems).filter(
     (row) => !broadcastQuestionIdFromPayload(row.payload)
