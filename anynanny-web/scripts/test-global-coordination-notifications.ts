@@ -14,9 +14,14 @@ import {
   isGlobalOperationalNotificationKind,
   mergeCoordinationNotifications,
   operationalCardActionLabel,
+  shouldAutoDismissOperationalPopup,
   shouldPresentOperationalEventPopup,
   type CoordinationNotification
 } from "../lib/notifications/coordination";
+import {
+  mergeSitterIntroductoryInquiryNotifications,
+  selectActionableIntroductoryInquiryNotifications
+} from "../lib/notifications/introductory-inquiry-notifications";
 import { isCanonicalNotificationKind, notificationHrefForKind } from "../lib/notifications/kinds";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -222,5 +227,110 @@ assert.doesNotMatch(newSql, /status\s*=\s*'pending_response'|intermediate/);
 
 const push = read("lib/push/payload.ts");
 assert.match(push, /shift_confirmed: "המשמרת אושרה בהצלחה"/);
+assert.doesNotMatch(read("components/notifications/global-coordination-notifications.tsx"), /new PushManager|pushManager|serviceWorker\.register/);
+
+const inquiryNotice = (id: string, createdAt: string, status = "open", inquiryId = "inq-1"): CoordinationNotification => ({
+  id,
+  kind: "introductory_inquiry",
+  title: "פניית היכרות",
+  body: "התקבלה פניית היכרות חדשה.",
+  payload: { inquiry_id: inquiryId, status, sitter_id: "sitter-1", parent_id: "parent-1" },
+  created_at: createdAt,
+  read_at: null,
+  dedupe_key: status === "open" ? inquiryId : `${inquiryId}:${status}`
+});
+const paymentNotice: CoordinationNotification = {
+  id: "n-pay",
+  kind: "manual_payment_confirmed",
+  title: "תשלום התקבל",
+  body: "",
+  payload: { status: "paid", booking_id: "b1" },
+  created_at: "2026-12-06T09:00:00.000Z",
+  read_at: null,
+  dedupe_key: "b1:paid"
+};
+const broadcastNotice: CoordinationNotification = {
+  id: "n-broadcast",
+  kind: "admin_broadcast",
+  title: "הודעת מערכת",
+  body: "",
+  payload: {},
+  created_at: "2026-12-06T08:00:00.000Z",
+  read_at: null,
+  dedupe_key: "broadcast-1"
+};
+
+const openInquiry = inquiryNotice("n-inq", "2026-12-06T10:00:00.000Z");
+const duplicateInquiry = inquiryNotice("n-inq-newer", "2026-12-06T11:00:00.000Z");
+assert.equal(
+  selectActionableIntroductoryInquiryNotifications([openInquiry, duplicateInquiry], new Set(["inq-1"])).length,
+  1
+);
+assert.equal(
+  selectActionableIntroductoryInquiryNotifications([openInquiry, duplicateInquiry], new Set(["inq-1"]))[0]?.id,
+  "n-inq-newer"
+);
+assert.equal(selectActionableIntroductoryInquiryNotifications([openInquiry], new Set()).length, 0);
+assert.equal(
+  selectActionableIntroductoryInquiryNotifications(
+    [inquiryNotice("n-acked", "2026-12-06T10:00:00.000Z", "acknowledged")],
+    new Set(["inq-1"])
+  ).length,
+  0
+);
+assert.equal(
+  selectActionableIntroductoryInquiryNotifications(
+    [inquiryNotice("n-expired", "2026-12-06T10:00:00.000Z", "expired")],
+    new Set(["inq-1"])
+  ).length,
+  0
+);
+
+const firstLoad = mergeSitterIntroductoryInquiryNotifications({
+  current: [approved, paymentNotice, broadcastNotice],
+  loaded: [openInquiry],
+  loadHistorical: true
+});
+const refreshed = mergeSitterIntroductoryInquiryNotifications({
+  current: firstLoad,
+  loaded: [openInquiry],
+  loadHistorical: true
+});
+assert.equal(refreshed.filter((row) => row.kind === "introductory_inquiry").length, 1);
+assert.equal(refreshed.some((row) => row.id === approved.id), true);
+assert.equal(refreshed.some((row) => row.kind === "manual_payment_confirmed"), true);
+assert.equal(refreshed.some((row) => row.kind === "admin_broadcast"), true);
+
+const handled = mergeSitterIntroductoryInquiryNotifications({
+  current: refreshed,
+  loaded: [],
+  loadHistorical: true
+});
+assert.equal(handled.some((row) => row.kind === "introductory_inquiry"), false);
+assert.equal(handled.some((row) => row.id === approved.id), true);
+assert.equal(handled.some((row) => row.kind === "manual_payment_confirmed"), true);
+assert.equal(handled.some((row) => row.kind === "admin_broadcast"), true);
+
+const offDashboard = mergeSitterIntroductoryInquiryNotifications({
+  current: [approved],
+  loaded: [openInquiry],
+  loadHistorical: false
+});
+assert.equal(offDashboard.some((row) => row.kind === "introductory_inquiry"), false);
+assert.equal(offDashboard.some((row) => row.id === approved.id), true);
+
+assert.equal(shouldAutoDismissOperationalPopup({ kind: "booking_approved" }), true);
+assert.equal(
+  shouldAutoDismissOperationalPopup({ kind: "introductory_inquiry", payload: { status: "open", inquiry_id: "inq-1" } }),
+  false
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/sitter/dashboard",
+    kind: "booking_approved"
+  }),
+  false
+);
 
 console.log("Global coordination notification checks passed.");

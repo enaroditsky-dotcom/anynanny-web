@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Briefcase } from "lucide-react";
 import {
-  SITTER_PENDING_REQUESTS_HREF,
+  SITTER_INQUIRIES_HREF,
   SITTER_UPCOMING_WEEK_SHIFTS_HREF
 } from "@/lib/bookings/sitter-dashboard-destinations";
 
 type SitterWorkCenterProps = {
-  pendingCount: number;
+  openInquiryCount: number;
   upcomingWeekCount: number | null;
 };
 
@@ -38,7 +38,7 @@ function CardArt({ src }: { src: string }) {
   );
 }
 
-export function SitterWorkCenter({ pendingCount, upcomingWeekCount }: SitterWorkCenterProps) {
+export function SitterWorkCenter({ openInquiryCount, upcomingWeekCount }: SitterWorkCenterProps) {
   const weekCount = upcomingWeekCount != null && upcomingWeekCount > 0 ? upcomingWeekCount : 0;
 
   return (
@@ -51,10 +51,10 @@ export function SitterWorkCenter({ pendingCount, upcomingWeekCount }: SitterWork
         <span>מרכז העבודה שלי</span>
       </h2>
       <div className="grid grid-cols-2 items-stretch gap-2">
-        <Link href={SITTER_PENDING_REQUESTS_HREF} className={cardClass}>
+        <Link href={SITTER_INQUIRIES_HREF} className={cardClass}>
           <CountBadge
-            count={pendingCount}
-            label={pendingCount === 1 ? "פנייה אחת ממתינה" : `${pendingCount} פניות ממתינות`}
+            count={openInquiryCount}
+            label={openInquiryCount === 1 ? "פנייה אחת ממתינה" : `${openInquiryCount} פניות ממתינות`}
           />
           <span className="flex min-w-0 items-center gap-1">
             <CardArt src="/images/sitter-notification-bell.png" />

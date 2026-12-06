@@ -72,6 +72,7 @@ import {
   markSitterSessionRatedLocally,
   sitterHasRatedSession
 } from "@/lib/ratings/sitter-session-rated";
+import { useSitterOpenInquiryCount } from "@/lib/inquiries/use-sitter-open-inquiry-count";
 import { useSitterPendingBookingCount } from "@/lib/bookings/use-sitter-pending-booking-count";
 import { useSitterUpcomingWeekShiftCount } from "@/lib/bookings/use-sitter-upcoming-week-shift-count";
 import { useCancellationAttention } from "@/lib/bookings/use-cancellation-attention";
@@ -1118,6 +1119,7 @@ export default function SitterDashboardPage() {
 
   const onboardingPending = false;
   const pendingBookingCount = useSitterPendingBookingCount(sitterId, !onboardingPending);
+  const openInquiryCount = useSitterOpenInquiryCount(sitterId, !onboardingPending, dashboardStatsRefreshKey);
   const upcomingWeekShiftCount = useSitterUpcomingWeekShiftCount(sitterId, !onboardingPending);
   const cancellationAttention = useCancellationAttention(sitterId, "sitter", Boolean(sitterId));
 
@@ -1478,7 +1480,7 @@ export default function SitterDashboardPage() {
         </div>
         {!shouldHideDashboardActions ? (
           <SitterWorkCenter
-            pendingCount={pendingBookingCount}
+            openInquiryCount={openInquiryCount}
             upcomingWeekCount={upcomingWeekShiftCount}
           />
         ) : null}

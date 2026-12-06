@@ -12,6 +12,12 @@ import {
   type CanonicalNotificationKind,
   type CanonicalNotificationPayload
 } from "@/lib/notifications/kinds";
+import { openIntroductoryInquiryIdsForSitter } from "@/lib/inquiries/open-count";
+import {
+  introductoryInquiryId,
+  isOpenIntroductoryInquiryNotification,
+  selectActionableIntroductoryInquiryNotifications
+} from "@/lib/notifications/introductory-inquiry-notifications";
 import { isOperationalCardsSuppressedRoute } from "@/lib/notifications/operational-card-routes";
 import { readSupabaseErrorMessage } from "@/lib/supabase/postgrest-schema";
 
@@ -265,6 +271,7 @@ export function shouldPresentOperationalEventPopup(args: {
   pathname: string | null;
   kind?: string | null;
   dedupeKey?: unknown;
+  payload?: CanonicalNotificationPayload | null;
 }): boolean {
   if (String(args.eventType ?? "").toUpperCase() !== "INSERT") return false;
   const kind = String(args.kind ?? "");
@@ -273,8 +280,20 @@ export function shouldPresentOperationalEventPopup(args: {
   if (kind === "manual_payment_confirmed") {
     return isPaidPaymentCompletionDedupeKey(args.dedupeKey);
   }
+  // An open introductory inquiry stays actionable on the sitter dashboard.
+  if (isOpenIntroductoryInquiryNotification({ kind, payload: args.payload })) return true;
   if (isOperationalCardsSuppressedRoute(args.pathname)) return false;
   return isGlobalOperationalNotificationKind(kind);
+}
+
+/** Broadcasts and open inquiry cards stay until the sitter acts. Other live cards use the short timer. */
+export function shouldAutoDismissOperationalPopup(args: {
+  kind?: string | null;
+  payload?: CanonicalNotificationPayload | null;
+}): boolean {
+  if (isAdminBroadcastNotificationKind(args.kind)) return false;
+  if (isOpenIntroductoryInquiryNotification(args)) return false;
+  return true;
 }
 
 /** Keep every other kind, and at most the newest paid-completion card. */
@@ -349,18 +368,46 @@ export function applyOperationalEventPopupChange(
 
   if (event !== "INSERT") return current;
 
-  const kind = String(payload.new?.kind ?? "");
-  const dedupeKey = payload.new?.dedupe_key;
-  if (!shouldPresentOperationalEventPopup({ eventType: event, pathname, kind, dedupeKey })) {
+  const record = payload.new;
+  const kind = String(record?.kind ?? "");
+  const dedupeKey = record?.dedupe_key;
+  const notificationPayload = notificationPayloadFromRecord(record);
+  if (
+    !shouldPresentOperationalEventPopup({
+      eventType: event,
+      pathname,
+      kind,
+      dedupeKey,
+      payload: notificationPayload
+    })
+  ) {
     return current;
   }
 
-  const mapped = payload.new ? mapCoordinationNotificationRow(payload.new) : null;
+  const mapped = record ? mapCoordinationNotificationRow(record) : null;
   if (!mapped) return current;
-  return collapsePaymentCompletionCards(mergeCoordinationNotifications(current, mapped)).slice(
-    0,
-    MAX_LIVE_OPERATIONAL_EVENT_POPUPS
-  );
+  return capLiveOperationalEventPopups(collapsePaymentCompletionCards(mergeCoordinationNotifications(current, mapped)));
+}
+
+function notificationPayloadFromRecord(
+  record: Record<string, unknown> | null | undefined
+): CanonicalNotificationPayload | null {
+  const payload = record?.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  return payload as CanonicalNotificationPayload;
+}
+
+/** Open inquiry cards are not limited by the short-lived popup cap, and one inquiry keeps one card. */
+export function capLiveOperationalEventPopups(rows: CoordinationNotification[]): CoordinationNotification[] {
+  const inquiries: CoordinationNotification[] = [];
+  const others: CoordinationNotification[] = [];
+  for (const row of rows) {
+    if (isOpenIntroductoryInquiryNotification(row)) inquiries.push(row);
+    else others.push(row);
+  }
+  const openIds = new Set(inquiries.map((row) => introductoryInquiryId(row)).filter((id) => id.length > 0));
+  const dedupedInquiries = selectActionableIntroductoryInquiryNotifications(inquiries, openIds);
+  return sortNewestFirst([...dedupedInquiries, ...others.slice(0, MAX_LIVE_OPERATIONAL_EVENT_POPUPS)]);
 }
 
 export async function fetchUnreadCoordinationNotifications(
@@ -460,5 +507,52 @@ export async function fetchUnreadAdminBroadcastNotifications(
     notifications: ordinaryAdminBroadcastsForReplay(withoutAnswered),
     error: null,
     questionStatusError: answered.error ? "לא הצלחנו לבדוק אם השאלה כבר נענתה." : null
+  };
+}
+
+/**
+ * Unread sitter inquiry notifications whose inquiry is still open.
+ * A failed inquiry read returns an error so callers keep the cards they already show.
+ */
+export async function fetchUnreadOpenIntroductoryInquiryNotifications(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ notifications: CoordinationNotification[]; error: string | null }> {
+  const uid = userId.trim();
+  if (!uid) return { notifications: [], error: null };
+
+  const [notificationResult, inquiryResult] = await Promise.all([
+    supabase
+      .from(NOTIFICATIONS_TABLE)
+      .select("id, kind, title, body, payload, created_at, read_at, dedupe_key")
+      .eq("user_id", uid)
+      .eq("kind", "introductory_inquiry")
+      .is("read_at", null)
+      .order("created_at", { ascending: false }),
+    supabase.rpc("list_my_inquiries")
+  ]);
+
+  if (notificationResult.error) {
+    return { notifications: [], error: readSupabaseErrorMessage(notificationResult.error) };
+  }
+  if (inquiryResult.error || !Array.isArray(inquiryResult.data)) {
+    return {
+      notifications: [],
+      error: inquiryResult.error
+        ? readSupabaseErrorMessage(inquiryResult.error)
+        : "לא ניתן לבדוק אילו פניות עדיין פתוחות."
+    };
+  }
+
+  const mapped = ((notificationResult.data ?? []) as Record<string, unknown>[])
+    .map((row) => mapCoordinationNotificationRow(row))
+    .filter((row): row is CoordinationNotification => Boolean(row));
+
+  return {
+    notifications: selectActionableIntroductoryInquiryNotifications(
+      mapped,
+      openIntroductoryInquiryIdsForSitter(inquiryResult.data, uid)
+    ),
+    error: null
   };
 }
