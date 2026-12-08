@@ -1,6 +1,7 @@
 export type InboxSearchableConversation = {
   partner_name?: string | null;
   partner_public_id?: string | null;
+  message_preview?: string | null;
 };
 
 export function normalizeInboxSearchQuery(query: string): string {
@@ -25,8 +26,10 @@ export function conversationMatchesInboxQuery(
 
   const name = (row.partner_name ?? "").trim().toLowerCase();
   const publicId = (row.partner_public_id ?? "").trim().toLowerCase();
+  const preview = (row.message_preview ?? "").trim().toLowerCase();
   if (name.includes(normalized)) return true;
   if (publicId.includes(normalized)) return true;
+  if (preview.includes(normalized)) return true;
 
   const compactPublicId = compactId(publicId);
   const compactQuery = compactId(normalized);

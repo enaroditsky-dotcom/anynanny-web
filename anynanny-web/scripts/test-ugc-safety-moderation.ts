@@ -122,7 +122,8 @@ assert.match(blocks, /blocker_id/);
 
 const createBooking = read("lib/bookings/create-booking.ts");
 assert.match(createBooking, /assertMarketplacePairAllowed/);
-assert.match(createBooking, /status: "pending"/);
+assert.match(createBooking, /submit_booking_request/);
+assert.match(createBooking, /row.status !== "pending"/);
 
 const chatSend = read("lib/chat/booking-messages.ts");
 assert.match(chatSend, /assertMarketplacePairAllowed/);

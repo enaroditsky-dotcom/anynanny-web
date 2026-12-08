@@ -45,10 +45,42 @@ function ParentSearchResultsInner() {
   );
 
   const [sitters, setSitters] = useState<PublicSitterSearchCard[]>([]);
+  const [grantedPhones, setGrantedPhones] = useState<Record<string, string>>({});
   const [listLoading, setListLoading] = useState(true);
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const loadedKeyRef = useRef<string | null>(null);
+  const sittersRef = useRef<PublicSitterSearchCard[]>([]);
+  sittersRef.current = sitters;
+
+  const loadGrantedPhones = useCallback(async (cards: PublicSitterSearchCard[]) => {
+    const sitterIds = cards.map((card) => card.id).filter((id) => id.trim().length > 0);
+    if (sitterIds.length === 0) {
+      setGrantedPhones({});
+      return;
+    }
+    try {
+      const response = await fetch("/api/parent/contact-phones", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sitterIds })
+      });
+      const json = (await response.json().catch(() => null)) as { phones?: Record<string, unknown> } | null;
+      if (!response.ok || !json?.phones || typeof json.phones !== "object") {
+        setGrantedPhones({});
+        return;
+      }
+      const next: Record<string, string> = {};
+      for (const [id, phone] of Object.entries(json.phones)) {
+        if (typeof phone === "string" && phone.trim()) next[id] = phone;
+      }
+      setGrantedPhones(next);
+    } catch {
+      setGrantedPhones({});
+    }
+  }, []);
 
   useEffect(() => {
     if (isLoading) return;
@@ -65,6 +97,7 @@ function ParentSearchResultsInner() {
     async (opts?: { force?: boolean }) => {
       if (!criteria.ok) {
         setSitters([]);
+        setGrantedPhones({});
         setSearchError(criteria.error);
         setListLoading(false);
         loadedKeyRef.current = null;
@@ -75,6 +108,7 @@ function ParentSearchResultsInner() {
       if (!supabase) {
         setSearchError("Supabase לא מוגדר.");
         setSitters([]);
+        setGrantedPhones({});
         setListLoading(false);
         return;
       }
@@ -94,6 +128,7 @@ function ParentSearchResultsInner() {
           console.warn("[parent/search/results] search error:", error);
           setSearchError(normalizeParentSearchError(error));
           setSitters([]);
+          setGrantedPhones({});
           loadedKeyRef.current = null;
           return;
         }
@@ -104,6 +139,7 @@ function ParentSearchResultsInner() {
           if (favorites.error) {
             setSearchError(favorites.error);
             setSitters([]);
+            setGrantedPhones({});
             loadedKeyRef.current = null;
             return;
           }
@@ -113,17 +149,35 @@ function ParentSearchResultsInner() {
         setSearchError(null);
         setSitters(visible);
         loadedKeyRef.current = searchKey;
+        void loadGrantedPhones(visible);
       } catch (error) {
         console.warn("[parent/search/results] search threw:", error);
         setSearchError(null);
         setSitters([]);
+        setGrantedPhones({});
         loadedKeyRef.current = null;
       } finally {
         setListLoading(false);
       }
     },
-    [criteria, searchKey]
+    [criteria, loadGrantedPhones, searchKey]
   );
+
+  useEffect(() => {
+    function refreshGrantedPhones() {
+      if (document.visibilityState === "hidden") return;
+      if (sittersRef.current.length === 0) return;
+      void loadGrantedPhones(sittersRef.current);
+    }
+    window.addEventListener("focus", refreshGrantedPhones);
+    window.addEventListener("pageshow", refreshGrantedPhones);
+    document.addEventListener("visibilitychange", refreshGrantedPhones);
+    return () => {
+      window.removeEventListener("focus", refreshGrantedPhones);
+      window.removeEventListener("pageshow", refreshGrantedPhones);
+      document.removeEventListener("visibilitychange", refreshGrantedPhones);
+    };
+  }, [loadGrantedPhones]);
 
   const authSettled = !isLoading;
   const showContent = authSettled && signedIn && effectiveRole === "parent";
@@ -211,7 +265,12 @@ function ParentSearchResultsInner() {
               ) : null}
 
               {sitters.map((s) => (
-                <PublicSitterSearchCardLink key={s.id} sitter={s} query={searchQuery} />
+                <PublicSitterSearchCardLink
+                  key={s.id}
+                  sitter={s}
+                  query={searchQuery}
+                  grantedPhone={grantedPhones[s.id] ?? null}
+                />
               ))}
             </section>
           )}

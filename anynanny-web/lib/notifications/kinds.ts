@@ -1,4 +1,5 @@
 ﻿import { isInternalBroadcastCtaRoute } from "@/lib/admin/broadcast-cta";
+import { inquiryConversationHref } from "@/lib/inquiries/messages";
 import { broadcastQuestionHref, broadcastQuestionIdFromPayload } from "@/lib/broadcast/question-link";
 import { calendarBookingHref } from "@/lib/bookings/calendar-booking-href";
 
@@ -198,9 +199,7 @@ export function notificationHrefForKind(
   if (kind === "favorite_sitter_added") return "/sitter/dashboard";
 
   if (kind === "introductory_inquiry") {
-    if (role === "sitter") return "/sitter/inquiries";
-    const sitterId = String(payload.sitter_id ?? "").trim();
-    return sitterId ? `/parent/sitter/${encodeURIComponent(sitterId)}` : "/parent/dashboard";
+    return inquiryConversationHref(role, payload.inquiry_id);
   }
 
   if (kind === "shift_confirmed") {

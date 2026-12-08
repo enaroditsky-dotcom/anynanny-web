@@ -75,7 +75,7 @@ assert.match(chat, /mergeFetchedChatMessages/);
 assert.match(chat, /removeRealtimeChannel/);
 assert.match(chat, /markBookingMessagesRead/);
 assert.match(chat, /chat-booking-\$\{bookingId\}/);
-assert.match(chat, /text-\[16px\]/);
+assert.match(read("components/chat/chat-thread-surface.tsx"), /text-\[16px\]/);
 assert.doesNotMatch(chat, /router\.refresh|location\.reload/);
 assert.doesNotMatch(chat, /SUPABASE_SERVICE_ROLE|service_role/);
 assert.equal(CHAT_INCOMING_MESSAGE_EVENT, "anynanny-chat-incoming-message");

@@ -150,7 +150,7 @@ export function operationalCardActionLabel(
     const label = String(payload?.cta_label ?? "").trim();
     return label || "לפרטים";
   }
-  if (kind === "introductory_inquiry") return "לפנייה";
+  if (kind === "introductory_inquiry") return "פתיחת השיחה";
   if (kind === "payment_received") return "לארנק";
   if (
     kind === "manual_payment_confirmed" ||

@@ -147,7 +147,15 @@ export default function ParentSitterProfileView() {
       const phoneJson = (await phoneRes.json().catch(() => ({}))) as { phone?: string | null };
       if (cancelled) return;
       const status = inquiryJson.inquiry?.status;
-      setInquiryStatus(status === "open" || status === "acknowledged" || status === "declined" || status === "expired" ? status : null);
+      setInquiryStatus(
+        status === "open" ||
+          status === "acknowledged" ||
+          status === "declined" ||
+          status === "cancelled" ||
+          status === "expired"
+          ? status
+          : null
+      );
       setGrantedPhone(typeof phoneJson.phone === "string" && phoneJson.phone.trim() ? phoneJson.phone : null);
     }
     void loadInquiryAccess();
@@ -312,8 +320,17 @@ export default function ParentSitterProfileView() {
         requestedShift={requestedShift}
         onClose={() => setIsBookingModalOpen(false)}
         onSuccess={() => {
-          setIsBookingModalOpen(false);
-          router.push("/parent/dashboard");
+          void fetch(`/api/parent/sitter/${encodeURIComponent(sitterId)}/contact-phone`, {
+            credentials: "same-origin",
+            cache: "no-store"
+          })
+            .then(async (res) => {
+              const json = (await res.json().catch(() => ({}))) as { phone?: string | null };
+              setGrantedPhone(typeof json.phone === "string" && json.phone.trim() ? json.phone : null);
+            })
+            .finally(() => {
+              setIsBookingModalOpen(false);
+            });
         }}
       />
     </>

@@ -357,7 +357,8 @@ assert.equal(SITTER_RATE_BEFORE_CONFIRMATION_MESSAGE, "ניתן לדרג את ה
 const createBooking = read("lib/bookings/create-booking.ts");
 assert.match(createBooking, /parent_has_unresolved_payment_dispute/);
 assert.match(createBooking, /PARENT_PAYMENT_DISPUTE_BLOCKS_NEW_BOOKING_MESSAGE/);
-assert.match(createBooking, /status: "pending"/);
+assert.match(createBooking, /submit_booking_request/);
+assert.match(createBooking, /row.status !== "pending"/);
 
 const approveBooking = read("lib/bookings/sitter-pending-bookings.ts");
 assert.match(approveBooking, /parent_has_unresolved_payment_dispute/);

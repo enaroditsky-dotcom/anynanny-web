@@ -72,6 +72,7 @@ import {
   isOperationalCardsSuppressedRoute,
   normalizeOperationalCardPathname
 } from "@/lib/notifications/operational-card-routes";
+import { INQUIRY_VIEWED_EVENT } from "@/lib/inquiries/messages";
 import { markNotificationsReadBestEffort } from "@/lib/notifications/read-state";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { removeRealtimeChannel, subscribePostgresChanges } from "@/lib/supabase/subscribe-postgres-changes";
@@ -278,13 +279,22 @@ export function GlobalCoordinationNotifications() {
   }, [pathname]);
 
   useEffect(() => {
-    if (role !== "sitter" || normalizeOperationalCardPathname(pathname) !== "/sitter/inquiries" || !userId) return;
-    setItems((prev) => prev.filter((row) => !isOpenIntroductoryInquiryNotification(row)));
-    const supabase = getSupabaseBrowserClient();
-    if (supabase) {
-      void markNotificationsReadBestEffort(supabase, userId, { kind: "introductory_inquiry" });
-    }
-  }, [pathname, role, userId]);
+    const onViewed = (event: Event) => {
+      const inquiryId = String((event as CustomEvent<{ inquiryId?: string }>).detail?.inquiryId ?? "").trim();
+      if (!inquiryId) return;
+      setItems((prev) => prev.filter((row) => String(row.payload.inquiry_id ?? "") !== inquiryId));
+      if (!userId) return;
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        void markNotificationsReadBestEffort(supabase, userId, {
+          kind: "introductory_inquiry",
+          inquiryId
+        });
+      }
+    };
+    window.addEventListener(INQUIRY_VIEWED_EVENT, onViewed);
+    return () => window.removeEventListener(INQUIRY_VIEWED_EVENT, onViewed);
+  }, [userId]);
 
   useEffect(() => {
     if (!userId || isLoading) return;
@@ -467,11 +477,14 @@ export function GlobalCoordinationNotifications() {
       }
       dismissPopup(item.id);
       const supabase = getSupabaseBrowserClient();
+      const inquiryId =
+        item.kind === "introductory_inquiry" ? String(item.payload.inquiry_id ?? "").trim() : "";
       if (supabase) {
         await markNotificationsReadBestEffort(supabase, userId, {
-          ids: [item.id],
+          ids: inquiryId ? undefined : [item.id],
           kind: item.kind,
-          bookingId: String(item.payload.booking_id ?? "").trim() || undefined
+          bookingId: inquiryId ? undefined : String(item.payload.booking_id ?? "").trim() || undefined,
+          inquiryId: inquiryId || undefined
         });
       }
       router.push(href);
@@ -486,6 +499,8 @@ export function GlobalCoordinationNotifications() {
     (row) => !broadcastQuestionIdFromPayload(row.payload)
   );
   const operationalItems = visibleItems.filter((row) => !isAdminBroadcastNotificationKind(row.kind));
+  const inquiryItems = operationalItems.filter((row) => row.kind === "introductory_inquiry");
+  const floatingItems = operationalItems.filter((row) => row.kind !== "introductory_inquiry");
   const regularBroadcast =
     visibleItems.find(
       (row) => isAdminBroadcastNotificationKind(row.kind) && !hiddenBroadcastIds.includes(row.id)
@@ -558,6 +573,48 @@ export function GlobalCoordinationNotifications() {
 
   return (
     <>
+    {inquiryItems.length > 0 ? (
+      <div
+        className="relative z-20 w-full shrink-0 px-2 pt-1.5 sm:px-3"
+        data-inquiry-notice-flow="below-header"
+        dir="rtl"
+        aria-live="polite"
+      >
+        <div className="mx-auto flex w-full max-w-md flex-col gap-1.5">
+          {inquiryItems.map((item) => (
+            <article
+              key={item.id}
+              role="status"
+              className="pointer-events-auto flex min-w-0 items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-1.5 py-1 text-amber-950 shadow-sm"
+            >
+              <button
+                type="button"
+                aria-label="סגור"
+                className={ICON_BUTTON}
+                onClick={() =>
+                  dismissPopup(item.id, {
+                    markRead: broadcastQuestionDismissPersistsRead(item.payload),
+                    kind: item.kind,
+                    dedupeKey: item.dedupe_key
+                  })
+                }
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+              <h2 className="min-w-0 flex-1 truncate text-sm font-bold leading-snug">{item.title}</h2>
+              <button
+                type="button"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-[#001F3F] px-2.5 text-xs font-bold text-white"
+                onClick={() => void openHref(item, coordinationBookingHref(item.kind, role, item.payload))}
+              >
+                {operationalCardActionLabel(item.kind, item.payload)}
+              </button>
+            </article>
+          ))}
+        </div>
+      </div>
+    ) : null}
+    {floatingItems.length > 0 || questionLookupError ? (
     <div
       className="pointer-events-none fixed inset-x-0 top-12 z-[60] px-2 pt-1.5 sm:px-3"
       style={{ top: "calc(3rem + env(safe-area-inset-top, 0px))" }}
@@ -585,7 +642,7 @@ export function GlobalCoordinationNotifications() {
             </div>
           </div>
         ) : null}
-        {operationalItems.map((item) => {
+        {floatingItems.map((item) => {
           const tone = toneForKind(item.kind);
           const schedule = coordinationScheduleLabel(item.payload);
           const bookingHref = coordinationBookingHref(item.kind, role, item.payload);
@@ -653,6 +710,7 @@ export function GlobalCoordinationNotifications() {
         })}
       </div>
     </div>
+    ) : null}
     {questionTalkVisible && displayQuestionId ? (
       <NannyTalksFrame
         title="AnyNanny"

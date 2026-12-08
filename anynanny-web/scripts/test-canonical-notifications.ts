@@ -155,7 +155,8 @@ assert.equal(
 );
 
 // --- A. booking_request: one writer, sitter only ---
-assert.match(createBooking, /status:\s*"pending"/);
+assert.match(createBooking, /submit_booking_request/);
+assert.match(createBooking, /row.status !== "pending"/);
 assert.match(createBooking, /booking_source: bookingSource/);
 assert.doesNotMatch(createBooking, /notifications/);
 assert.doesNotMatch(createBooking, /createInAppNotification/);

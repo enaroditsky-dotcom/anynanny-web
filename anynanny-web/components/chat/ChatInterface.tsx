@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, useRef } from 'react';
+import { ChatThreadSurface } from '@/components/chat/chat-thread-surface';
 import { WhatsAppHandoffAction } from '@/components/chat/whatsapp-handoff-action';
 import { BOOKINGS_TABLE } from '@/lib/bookings/constants';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -19,7 +20,6 @@ import {
   normalizeChatMessageRow,
   mergeFetchedChatMessages
 } from '@/lib/chat/message-list';
-import { ChatComposerEmojiControl } from '@/components/chat/chat-emoji-picker';
 import { insertTextAtSelection } from '@/lib/chat/emoji-insert';
 import {
   CHAT_INCOMING_MESSAGE_EVENT,
@@ -299,103 +299,59 @@ export default function ChatInterface({
           })();
         }}
       />
-      <div
-        ref={messageListRef}
-        onScroll={onMessageListScroll}
-        className="min-h-[12.5rem] space-y-4 p-4 md:min-h-0 md:flex-1 md:overflow-y-auto"
-      >
-        {messages.map((m) => (
-          <div 
-            key={m.id} 
-            className={`flex ${m.sender_id === userId ? 'justify-start' : 'justify-end'}`}
-          >
-            <div className={`max-w-[80%] p-3 rounded-2xl shadow-sm text-right text-sm leading-relaxed ${
-              m.sender_id === userId 
-                ? 'bg-blue-600 text-white rounded-br-none' 
-                : 'bg-white text-gray-800 rounded-bl-none border border-slate-100'
-            }`}>
-              {m.content}
-            </div>
-          </div>
-        ))}
-        <div
-          ref={messagesEndRef}
-          className="scroll-mb-[calc(8rem+var(--anynanny-now-dock,0px)+env(safe-area-inset-bottom,0px))]"
-        />
-      </div>
-
-      {lifecycle?.closed ? (
-        <div className="border-t bg-slate-50 px-4 py-3 text-right scroll-mb-[calc(8rem+var(--anynanny-now-dock,0px)+env(safe-area-inset-bottom,0px))]">
-          <p className="text-sm font-semibold text-slate-700">{lifecycle.closedHeadline}</p>
-          {lifecycle.closedSupport ? (
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">{lifecycle.closedSupport}</p>
-          ) : null}
-        </div>
-      ) : (
-      <form
-        ref={composerRef}
+      <ChatThreadSurface
+        messages={messages}
+        userId={userId}
+        closed={lifecycle?.closed === true}
+        closedHeadline={lifecycle?.closedHeadline ?? null}
+        closedSupport={lifecycle?.closedSupport ?? null}
+        sending={sending}
+        draft={newMessage}
+        onDraftChange={setNewMessage}
         onSubmit={sendMessageHandler}
-        className="relative flex items-center gap-2 border-t bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] md:pb-3 scroll-mb-[calc(8rem+var(--anynanny-now-dock,0px)+env(safe-area-inset-bottom,0px))]"
-      >
-        <input
-          ref={messageInputRef}
-          value={newMessage}
-          onChange={(e) => setNewMessage(e.target.value)}
-          onFocus={() => {
+        onInsertEmoji={insertEmoji}
+        onComposerFocus={() => {
+          if (blurHideTimerRef.current) {
+            clearTimeout(blurHideTimerRef.current);
+            blurHideTimerRef.current = null;
+          }
+          setComposerFocused(true);
+          setChatComposerActive(true);
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => revealComposer());
+          });
+        }}
+        onComposerBlur={() => {
+          if (blurHideTimerRef.current) clearTimeout(blurHideTimerRef.current);
+          blurHideTimerRef.current = setTimeout(() => {
+            setComposerFocused(false);
+            setChatComposerActive(false);
+          }, 250);
+        }}
+        onEmojiOpenChange={(open) => {
+          if (open) {
             if (blurHideTimerRef.current) {
               clearTimeout(blurHideTimerRef.current);
               blurHideTimerRef.current = null;
             }
             setComposerFocused(true);
             setChatComposerActive(true);
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => revealComposer());
-            });
-          }}
-          onBlur={() => {
-            if (blurHideTimerRef.current) clearTimeout(blurHideTimerRef.current);
-            blurHideTimerRef.current = setTimeout(() => {
-              setComposerFocused(false);
-              setChatComposerActive(false);
-            }, 250);
-          }}
-          disabled={sending}
-          enterKeyHint="send"
-          autoComplete="off"
-          className="min-h-11 min-w-0 flex-1 rounded-full border border-slate-200 px-4 py-2 text-[16px] leading-normal text-right focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50"
-          placeholder="הקלד הודעה..."
-        />
-        <ChatComposerEmojiControl
-          disabled={sending}
-          onInsert={insertEmoji}
-          onOpenChange={(open) => {
-            if (open) {
-              if (blurHideTimerRef.current) {
-                clearTimeout(blurHideTimerRef.current);
-                blurHideTimerRef.current = null;
-              }
-              setComposerFocused(true);
-              setChatComposerActive(true);
-              requestAnimationFrame(() => revealComposer());
-              return;
-            }
-            if (document.activeElement === messageInputRef.current) return;
-            if (blurHideTimerRef.current) clearTimeout(blurHideTimerRef.current);
-            blurHideTimerRef.current = setTimeout(() => {
-              setComposerFocused(false);
-              setChatComposerActive(false);
-            }, 250);
-          }}
-        />
-        <button
-          type="submit"
-          disabled={!newMessage.trim() || sending}
-          className="min-h-11 shrink-0 rounded-full bg-blue-600 px-5 py-2 text-base font-bold text-white transition hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50"
-        >
-          {sending ? 'שולח...' : 'שלח'}
-        </button>
-      </form>
-      )}
+            requestAnimationFrame(() => revealComposer());
+            return;
+          }
+          if (document.activeElement === messageInputRef.current) return;
+          if (blurHideTimerRef.current) clearTimeout(blurHideTimerRef.current);
+          blurHideTimerRef.current = setTimeout(() => {
+            setComposerFocused(false);
+            setChatComposerActive(false);
+          }, 250);
+        }}
+        messageListRef={messageListRef}
+        composerRef={composerRef}
+        messageInputRef={messageInputRef}
+        messagesEndRef={messagesEndRef}
+        onMessageListScroll={onMessageListScroll}
+      />
     </div>
   );
 }

@@ -223,7 +223,8 @@ assert.doesNotMatch(todayGrid, /DAY_START_HOUR|pad2\(hour\)|minHeight/);
 assert.match(views.slice(0, todayGridStart), /אין משמרות להיום/);
 
 const createBooking = read("lib/bookings/create-booking.ts");
-assert.match(createBooking, /status: "pending"/);
+assert.match(createBooking, /submit_booking_request/);
+assert.match(createBooking, /row.status !== "pending"/);
 
 const sitterPending = read("lib/bookings/sitter-pending-bookings.ts");
 assert.match(sitterPending, /\.eq\("status", "pending"\)/);

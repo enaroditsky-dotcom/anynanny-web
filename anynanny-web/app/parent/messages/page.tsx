@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useOnlineRetryNonce } from "@/lib/auth/use-online-retry-nonce";
 import { AnynannySystemConversation } from "@/components/broadcast/anynanny-system-conversation";
 import { ParentBookingChatInbox } from "@/components/chat/booking-chat-inbox";
+import { InquiryChatThread } from "@/components/inquiries/inquiry-chat-thread";
 import { findChatBookingForParentSitter } from "@/lib/chat/booking-messages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { browserAuthFailureMessage, resolveBrowserAuth } from "@/lib/supabase/browser-auth";
@@ -15,6 +16,7 @@ function ParentMessagesInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sitterIdFromQuery = searchParams.get("sitter_id")?.trim() ?? "";
+  const inquiryIdFromQuery = searchParams.get("inquiry")?.trim() ?? "";
   const { isLoading, signedIn, effectiveRole } = useAuth();
   const authRetry = useOnlineRetryNonce();
   const [deepLinkError, setDeepLinkError] = useState<string | null>(null);
@@ -55,10 +57,15 @@ function ParentMessagesInner() {
 
   useEffect(() => {
     if (isLoading || !signedIn || effectiveRole !== "parent") return;
+    if (inquiryIdFromQuery) return;
     if (sitterIdFromQuery) {
       void openChatWithSitter(sitterIdFromQuery);
     }
-  }, [authRetry.nonce, effectiveRole, isLoading, openChatWithSitter, signedIn, sitterIdFromQuery]);
+  }, [authRetry.nonce, effectiveRole, inquiryIdFromQuery, isLoading, openChatWithSitter, signedIn, sitterIdFromQuery]);
+
+  if (inquiryIdFromQuery) {
+    return <InquiryChatThread inquiryId={inquiryIdFromQuery} role="parent" messagesHref="/parent/messages" />;
+  }
 
   if (sitterIdFromQuery && !deepLinkError) {
     return (

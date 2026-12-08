@@ -51,8 +51,11 @@ export function appendIncomingChatMessage(
  * Replace with the fetched history while keeping any live rows that arrived
  * during the request (so a realtime INSERT is not wiped by a slower SELECT).
  */
-export function mergeFetchedChatMessages(fetched: MessageRow[], live: MessageRow[]): MessageRow[] {
-  const byId = new Map<string, MessageRow>();
+export function mergeFetchedChatMessages<T extends { id: string; created_at: string }>(
+  fetched: T[],
+  live: T[]
+): T[] {
+  const byId = new Map<string, T>();
   for (const row of fetched) {
     if (row?.id) byId.set(row.id, row);
   }
