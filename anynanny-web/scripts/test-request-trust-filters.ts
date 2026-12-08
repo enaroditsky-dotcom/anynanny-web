@@ -193,7 +193,8 @@ assert.match(read("components/parent/anynanny-now-hero.tsx"), /dir="ltr"/);
 const createBooking = read("lib/bookings/create-booking.ts");
 assert.match(createBooking, /PARENT_MAY_REQUEST_SITTER_RPC/);
 assert.match(createBooking, /SITTER_ACCEPTS_VERIFIED_PARENTS_ONLY_MESSAGE/);
-assert.match(createBooking, /status: "pending"/);
+assert.match(createBooking, /submit_booking_request/);
+assert.match(createBooking, /row.status !== "pending"/);
 
 const dashboard = read("app/sitter/dashboard/page.tsx");
 assert.match(dashboard, /SitterVerifiedParentsPreference/);

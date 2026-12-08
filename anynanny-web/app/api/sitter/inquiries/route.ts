@@ -1,20 +1,11 @@
 import { NextResponse } from "next/server";
-import { listOwnInquiries, requireInquiryRole, respondToInquiry } from "@/lib/inquiries/server";
+import { listOwnInquiries, requireInquiryRole, respondToInquiry, toInquiryMessage } from "@/lib/inquiries/server";
 
 export async function GET() {
   const gate = await requireInquiryRole("sitter");
   if ("response" in gate) return gate.response;
   const rows = await listOwnInquiries(gate.supabase);
-  return NextResponse.json({
-    inquiries: rows.map((row) => ({
-      id: row.id,
-      status: row.status,
-      body: row.body,
-      createdAt: row.createdAt,
-      expiresAt: row.expiresAt,
-      counterpartName: row.counterpartName
-    }))
-  });
+  return NextResponse.json({ inquiries: rows.map(toInquiryMessage) });
 }
 
 export async function POST(request: Request) {

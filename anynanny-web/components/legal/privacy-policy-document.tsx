@@ -1,9 +1,17 @@
 import { ANYNANNY_SUPPORT_EMAIL } from "@/lib/legal/contact";
 import { PRIVACY_DOC_VERSION } from "@/lib/legal/acceptance";
 import {
+  INQUIRY_MESSAGE_POLICY_TEXT,
+  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT
+} from "@/lib/legal/inquiry-phone-disclosure";
+import {
   isPrivacyPolicyV12InForce,
+  isPrivacyPolicyV13InForce,
   PRIVACY_POLICY_PREPARATION_DATE_LABEL,
-  PRIVACY_POLICY_RELEASE
+  PRIVACY_POLICY_RELEASE,
+  PRIVACY_POLICY_V13_PREPARATION_DATE_LABEL,
+  PRIVACY_POLICY_V13_RELEASE,
+  PRIVACY_POLICY_V13_VERSION
 } from "@/lib/legal/privacy-release";
 import { LegalBulletList, LegalParagraph } from "@/components/legal/legal-text";
 
@@ -549,10 +557,19 @@ export function PrivacyPolicyDocument() {
       <header className="space-y-2 border-b border-navy-header/10 pb-6">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">AnyNanny</p>
         <h1 className="text-2xl font-bold text-navy-header">מדיניות הפרטיות של AnyNanny</h1>
-        {isPrivacyPolicyV12InForce() ? (
+        {isPrivacyPolicyV13InForce() ? (
           <p className="text-sm text-slate-600">
-            גרסה {PRIVACY_DOC_VERSION} · מועד פרסום: {PRIVACY_POLICY_RELEASE.publicationDateLabel}
+            גרסה {PRIVACY_POLICY_V13_VERSION} · מועד פרסום: {PRIVACY_POLICY_V13_RELEASE.publicationDateLabel}
           </p>
+        ) : isPrivacyPolicyV12InForce() ? (
+          <>
+            <p className="text-sm text-slate-600">
+              גרסה {PRIVACY_DOC_VERSION} · מועד פרסום: {PRIVACY_POLICY_RELEASE.publicationDateLabel}
+            </p>
+            <p className="text-sm text-slate-600">
+              גרסה {PRIVACY_POLICY_V13_VERSION} הוכנה ב־{PRIVACY_POLICY_V13_PREPARATION_DATE_LABEL} ואינה בתוקף עד פרסומה. אישור שכבר נרשם נשמר.
+            </p>
+          </>
         ) : (
           <>
             <p className="text-sm text-slate-600">
@@ -576,18 +593,40 @@ export function PrivacyPolicyDocument() {
         </div>
       </section>
 
-      {SECTIONS.map((section) => (
+      {SECTIONS.map((section) => {
+        const v13InForce = isPrivacyPolicyV13InForce();
+        let blocks = section.blocks;
+        if (section.id === "other-users" && v13InForce) {
+          blocks = [
+            ...blocks,
+            { type: "p" as const, text: INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT },
+            { type: "p" as const, text: INQUIRY_MESSAGE_POLICY_TEXT }
+          ];
+        }
+        if (section.id === "changes") {
+          blocks = [
+            ...blocks,
+            {
+              type: "p" as const,
+              text: v13InForce
+                ? `גרסה 1.3 פורסמה ב־${PRIVACY_POLICY_V13_RELEASE.publicationDateLabel}. פרסום גרסה 1.3 אינו מוחק ואינו מחליף אישור שכבר נרשם.`
+                : `גרסה ${PRIVACY_POLICY_V13_VERSION} הוכנה ב־${PRIVACY_POLICY_V13_PREPARATION_DATE_LABEL} ואינה בתוקף עד פרסומה. פרסום גרסה 1.3 אינו מוחק ואינו מחליף אישור שכבר נרשם.`
+            }
+          ];
+        }
+        return (
         <section key={section.id} aria-labelledby={`privacy-${section.id}`}>
           <h2 id={`privacy-${section.id}`} className="text-base font-bold text-navy-header">
             {section.title}
           </h2>
           <div className="mt-3 space-y-3 text-sm text-slate-700">
-            {section.blocks.map((block, index) => (
+            {blocks.map((block, index) => (
               <PrivacyBlockView key={`${section.id}-${index}`} block={block} />
             ))}
           </div>
         </section>
-      ))}
+        );
+      })}
     </article>
   );
 }

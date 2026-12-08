@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   BOOKING_SOURCE_DIRECT,
-  BOOKINGS_TABLE,
   isBookingSource,
   type BookingRow,
   type BookingSource
@@ -161,39 +160,14 @@ export async function createBooking(
     }
   }
 
-  const { data, error } = await supabase
-    .from(BOOKINGS_TABLE)
-    .insert({
-      parent_id: parentIdTrimmed,
-      sitter_id: sitterIdTrimmed,
-      booking_date: input.bookingDate,
-      start_time: input.startIso,
-      end_time: input.endIso,
-      status: "pending",
-      booking_source: bookingSource,
-
-      /*
-       * זה המחיר הקובע של המשמרת.
-       * שינוי עתידי במחיר בפרופיל הנני לא ישנה הזמנה קיימת.
-       */
-      hourly_rate_nis: hourlyRateNis
-    })
-    .select(
-      [
-        "id",
-        "parent_id",
-        "sitter_id",
-        "booking_date",
-        "start_time",
-        "end_time",
-        "status",
-        "booking_source",
-        "hourly_rate_nis",
-        "created_at",
-        "updated_at"
-      ].join(", ")
-    )
-    .single();
+  const { data, error } = await supabase.rpc("submit_booking_request", {
+    p_sitter_id: sitterIdTrimmed,
+    p_booking_date: input.bookingDate,
+    p_start_time: input.startIso,
+    p_end_time: input.endIso,
+    p_hourly_rate_nis: hourlyRateNis,
+    p_booking_source: bookingSource
+  });
 
   if (error) {
     const message = error.message ?? "";
@@ -269,8 +243,32 @@ export async function createBooking(
     };
   }
 
+  const row = (data ?? {}) as {
+    ok?: boolean;
+    reason?: string | null;
+    status?: string | null;
+  } & Partial<BookingRow>;
+  if (!row.ok || !row.id || row.status !== "pending") {
+    if (row.reason === "daily_limit") {
+      return { booking: null, error: "אפשר לשלוח עד 8 פניות היכרות או בקשות משמרת ביום." };
+    }
+    if (row.reason === "unavailable") {
+      return { booking: null, error: SITTER_UNAVAILABLE_FOR_WINDOW_MESSAGE };
+    }
+    if (row.reason === "unverified_parent") {
+      return { booking: null, error: SITTER_ACCEPTS_VERIFIED_PARENTS_ONLY_MESSAGE };
+    }
+    if (row.reason === "payment_dispute") {
+      return { booking: null, error: PARENT_PAYMENT_DISPUTE_BLOCKS_NEW_BOOKING_MESSAGE };
+    }
+    if (row.reason === "blocked" || row.reason === "suspended") {
+      return { booking: null, error: "לא ניתן לשלוח בקשה." };
+    }
+    return { booking: null, error: "יצירת ההזמנה נכשלה." };
+  }
+
   return {
-    booking: data as unknown as BookingRow,
+    booking: row as BookingRow,
     error: null
   };
 }

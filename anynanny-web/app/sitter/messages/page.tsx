@@ -14,6 +14,7 @@ import { browserAuthFailureMessage, resolveBrowserAuth } from "@/lib/supabase/br
 
 import { AnynannySystemConversation } from "@/components/broadcast/anynanny-system-conversation";
 import { SitterBookingChatInbox } from "@/components/chat/booking-chat-inbox";
+import { InquiryChatThread } from "@/components/inquiries/inquiry-chat-thread";
 
 import { findChatBookingForParentSitter } from "@/lib/chat/booking-messages";
 
@@ -28,6 +29,7 @@ function SitterMessagesInner() {
   const searchParams = useSearchParams();
 
   const parentIdFromQuery = searchParams.get("parentId")?.trim() ?? "";
+  const inquiryIdFromQuery = searchParams.get("inquiry")?.trim() ?? "";
 
   const { isLoading, signedIn, effectiveRole } = useAuth();
   const authRetry = useOnlineRetryNonce();
@@ -96,15 +98,20 @@ function SitterMessagesInner() {
 
     if (isLoading || !signedIn || effectiveRole !== "sitter") return;
 
+    if (inquiryIdFromQuery) return;
     if (parentIdFromQuery) {
 
       void openChatWithParent(parentIdFromQuery);
 
     }
 
-  }, [authRetry.nonce, effectiveRole, isLoading, openChatWithParent, parentIdFromQuery, signedIn]);
+  }, [authRetry.nonce, effectiveRole, inquiryIdFromQuery, isLoading, openChatWithParent, parentIdFromQuery, signedIn]);
 
 
+
+  if (inquiryIdFromQuery) {
+    return <InquiryChatThread inquiryId={inquiryIdFromQuery} role="sitter" messagesHref="/sitter/messages" />;
+  }
 
   if (parentIdFromQuery && !deepLinkError) {
 
@@ -141,9 +148,6 @@ function SitterMessagesInner() {
       {!parentIdFromQuery ? (
         <>
           <AnynannySystemConversation />
-          <a href="/sitter/inquiries" className="inline-flex min-h-11 items-center text-sm font-bold text-[#001F3F] underline">
-            פניות היכרות
-          </a>
           <SitterBookingChatInbox />
         </>
       ) : null}

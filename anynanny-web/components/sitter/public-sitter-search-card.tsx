@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
+import { GrantedSitterPhone } from "@/components/parent/granted-sitter-phone";
 import { MaskedSitterPhone } from "@/components/parent/masked-sitter-phone";
 import type { PublicSitterSearchCard } from "@/lib/sitter/sitter-profile";
 import {
@@ -131,10 +132,12 @@ function SearchCardBio({ bio }: { bio: string | null }) {
 
 export function PublicSitterSearchCardLink({
   sitter,
-  query
+  query,
+  grantedPhone = null
 }: {
   sitter: PublicSitterSearchCard;
   query?: string;
+  grantedPhone?: string | null;
 }) {
   const title = resolveSitterCardTitle(sitter);
   const rateLabel = formatParentFacingPriceLabel({
@@ -162,9 +165,14 @@ export function PublicSitterSearchCardLink({
     serviceAreas,
     rateLabel
   };
-  const lockedPhone = () => (
-    <MaskedSitterPhone variant="search" maskedPhone={sitter.masked_phone ?? null} />
-  );
+  const lockedPhone = () =>
+    grantedPhone ? (
+      <div className="mt-1.5">
+        <GrantedSitterPhone phone={grantedPhone} />
+      </div>
+    ) : (
+      <MaskedSitterPhone variant="search" maskedPhone={sitter.masked_phone ?? null} />
+    );
 
   return (
     <article className="overflow-x-hidden rounded-2xl border border-navy-header/12 bg-white p-3 shadow-soft transition hover:border-navy-header/25 hover:shadow-md">

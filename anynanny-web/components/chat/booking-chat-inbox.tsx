@@ -17,6 +17,14 @@ import {
 import { chatLifecycleFromInboxRow, type ChatLifecycle } from "@/lib/chat/chat-lifecycle";
 import { chatInboxListMaxHeight } from "@/lib/chat/inbox-list-layout";
 import { conversationMatchesInboxQuery, inboxSearchHasNoMatches } from "@/lib/chat/inbox-search";
+import { InquiryConversationCard } from "@/components/inquiries/inquiry-conversation-card";
+import {
+  inquiryActivityAt,
+  inquiryInboxSection,
+  inquiryPreview,
+  parseInquiryInboxPayload,
+  type InquiryInboxRow
+} from "@/lib/inquiries/messages";
 import {
   activeSwipeFrame,
   shouldClaimHorizontalTouch,
@@ -281,25 +289,35 @@ function ConversationCard({
   );
 }
 
+type InboxListItem =
+  | { kind: "booking"; key: string; at: number; row: BookingChatInboxRow }
+  | { kind: "inquiry"; key: string; at: number; row: InquiryInboxRow };
+
 function ConversationSection({
   title,
-  rows,
+  items,
   nowMs,
   chatHref,
   emptyPartnerLabel,
   snapBackSignal,
-  onRequestDelete
+  onRequestDelete,
+  role,
+  onInquiryChanged,
+  onInquiryError
 }: {
   title: string;
-  rows: BookingChatInboxRow[];
+  items: InboxListItem[];
   nowMs: number;
   chatHref: (bookingId: string) => string;
   emptyPartnerLabel: string;
   snapBackSignal: number;
   onRequestDelete: (row: BookingChatInboxRow) => void;
+  role: "parent" | "sitter";
+  onInquiryChanged: () => void;
+  onInquiryError: (message: string) => void;
 }) {
   const headingId = useId();
-  if (rows.length === 0) return null;
+  if (items.length === 0) return null;
   return (
     <section className="min-w-0 space-y-2" aria-labelledby={headingId}>
       <h2 id={headingId} className="text-right text-sm font-bold text-navy-header">
@@ -310,17 +328,27 @@ function ConversationSection({
         className="space-y-2 overflow-x-hidden overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-color:rgb(148_163_184/0.45)_transparent] [scrollbar-width:thin]"
         style={{ maxHeight: chatInboxListMaxHeight() }}
       >
-        {rows.map((row) => (
-          <ConversationCard
-            key={row.booking_id}
-            row={row}
-            lifecycle={chatLifecycleFromInboxRow(row, nowMs)}
-            chatHref={chatHref}
-            emptyPartnerLabel={emptyPartnerLabel}
-            snapBackSignal={snapBackSignal}
-            onRequestDelete={() => onRequestDelete(row)}
-          />
-        ))}
+        {items.map((item) =>
+          item.kind === "booking" ? (
+            <ConversationCard
+              key={item.key}
+              row={item.row}
+              lifecycle={chatLifecycleFromInboxRow(item.row, nowMs)}
+              chatHref={chatHref}
+              emptyPartnerLabel={emptyPartnerLabel}
+              snapBackSignal={snapBackSignal}
+              onRequestDelete={() => onRequestDelete(item.row)}
+            />
+          ) : (
+            <InquiryConversationCard
+              key={item.key}
+              row={item.row}
+              role={role}
+              onCancelled={onInquiryChanged}
+              onCancelError={onInquiryError}
+            />
+          )
+        )}
       </ul>
     </section>
   );
@@ -342,6 +370,8 @@ function BookingChatInbox({
   accountUserIdRef.current = signedIn ? user?.id ?? null : null;
   const searchId = useId();
   const [inbox, setInbox] = useState<BookingChatInboxRow[]>([]);
+  const [inquiries, setInquiries] = useState<InquiryInboxRow[]>([]);
+  const [inquiryError, setInquiryError] = useState<string | null>(null);
   const [loadingInbox, setLoadingInbox] = useState(true);
   const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState<BookingChatInboxRow | null>(null);
@@ -355,6 +385,7 @@ function BookingChatInbox({
     if (!expectedId) {
       authRetry.noteSettled();
       setInbox([]);
+      setInquiries([]);
       setLoadingInbox(false);
       return;
     }
@@ -368,11 +399,13 @@ function BookingChatInbox({
       }
       authRetry.noteSettled();
       setInbox([]);
+      setInquiries([]);
       setLoadingInbox(false);
       return;
     }
     if (auth.userId !== expectedId) {
       setInbox([]);
+      setInquiries([]);
       setLoadingInbox(false);
       return;
     }
@@ -388,12 +421,25 @@ function BookingChatInbox({
     if (accountUserIdRef.current !== expectedId) return;
     if (error) {
       setInbox([]);
-      setLoadingInbox(false);
-      return;
+    } else {
+      setInbox(rows);
     }
 
-    setInbox(rows);
-    setLoadingInbox(false);
+    const inquiryEndpoint = role === "sitter" ? "/api/sitter/inquiries" : "/api/parent/inquiries";
+    try {
+      const response = await fetch(inquiryEndpoint, { credentials: "same-origin", cache: "no-store" });
+      const data = (await response.json().catch(() => null)) as { inquiries?: unknown[] } | null;
+      if (accountUserIdRef.current !== expectedId) return;
+      const parsed = Array.isArray(data?.inquiries)
+        ? data.inquiries
+            .map(parseInquiryInboxPayload)
+            .filter((row): row is InquiryInboxRow => Boolean(row))
+        : [];
+      setInquiries(response.ok ? parsed : []);
+    } catch {
+      if (accountUserIdRef.current === expectedId) setInquiries([]);
+    }
+    if (accountUserIdRef.current === expectedId) setLoadingInbox(false);
   }, [authRetry.exhausted, authRetry.noteSettled, authRetry.noteUnavailable, role]);
 
   useEffect(() => {
@@ -401,6 +447,7 @@ function BookingChatInbox({
     if (!signedIn) {
       authRetry.noteSettled();
       setInbox([]);
+      setInquiries([]);
       setLoadingInbox(false);
       return;
     }
@@ -409,24 +456,60 @@ function BookingChatInbox({
   }, [authRetry.nonce, authRetry.noteSettled, effectiveRole, isLoading, loadInbox, role, signedIn, user?.id]);
 
   const grouped = useMemo(() => {
-    const active: BookingChatInboxRow[] = [];
-    const past: BookingChatInboxRow[] = [];
+    const active: InboxListItem[] = [];
+    const past: InboxListItem[] = [];
     for (const row of inbox) {
-      const lifecycle = chatLifecycleFromInboxRow(row, nowMs);
-      if (lifecycle.section === "active") active.push(row);
-      else past.push(row);
+      const item: InboxListItem = {
+        kind: "booking",
+        key: `booking:${row.booking_id}`,
+        at: Date.parse(row.last_message_at),
+        row
+      };
+      if (chatLifecycleFromInboxRow(row, nowMs).section === "active") active.push(item);
+      else past.push(item);
     }
-    const byRecent = (a: BookingChatInboxRow, b: BookingChatInboxRow) =>
-      Date.parse(b.last_message_at) - Date.parse(a.last_message_at);
+    for (const row of inquiries) {
+      const item: InboxListItem = {
+        kind: "inquiry",
+        key: `inquiry:${row.id}`,
+        at: Date.parse(inquiryActivityAt(row)),
+        row
+      };
+      if (inquiryInboxSection(row.status) === "active") active.push(item);
+      else past.push(item);
+    }
+    const byRecent = (a: InboxListItem, b: InboxListItem) => b.at - a.at;
     active.sort(byRecent);
     past.sort(byRecent);
     return { active, past };
-  }, [inbox, nowMs]);
+  }, [inbox, inquiries, nowMs]);
 
   const filtered = useMemo(
     () => ({
-      active: grouped.active.filter((row) => conversationMatchesInboxQuery(row, query)),
-      past: grouped.past.filter((row) => conversationMatchesInboxQuery(row, query))
+      active: grouped.active.filter((item) =>
+        item.kind === "booking"
+          ? conversationMatchesInboxQuery(item.row, query)
+          : conversationMatchesInboxQuery(
+              {
+                partner_name: item.row.counterpartName,
+                partner_public_id: item.row.counterpartPublicId,
+                message_preview: inquiryPreview(item.row)
+              },
+              query
+            )
+      ),
+      past: grouped.past.filter((item) =>
+        item.kind === "booking"
+          ? conversationMatchesInboxQuery(item.row, query)
+          : conversationMatchesInboxQuery(
+              {
+                partner_name: item.row.counterpartName,
+                partner_public_id: item.row.counterpartPublicId,
+                message_preview: inquiryPreview(item.row)
+              },
+              query
+            )
+      )
     }),
     [grouped, query]
   );
@@ -500,7 +583,12 @@ function BookingChatInbox({
             />
           </div>
 
-          {inbox.length === 0 && !query.trim() ? (
+          {inquiryError ? (
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-right text-xs text-rose-900">
+              {inquiryError}
+            </p>
+          ) : null}
+          {inbox.length === 0 && inquiries.length === 0 && !query.trim() ? (
             <section className="rounded-2xl border border-navy-header/10 bg-white p-6 text-center shadow-sm">
               <MessageCircle className="mx-auto h-8 w-8 text-navy-header" strokeWidth={1.75} />
               <p className="mt-3 text-base font-semibold text-navy-900">אין שיחות עדיין</p>
@@ -522,21 +610,33 @@ function BookingChatInbox({
             <div className="min-w-0 space-y-5">
               <ConversationSection
                 title="שיחות פתוחות"
-                rows={filtered.active}
+                items={filtered.active}
                 nowMs={nowMs}
                 chatHref={chatHref}
                 emptyPartnerLabel={emptyPartnerLabel}
                 snapBackSignal={snapBackSignal}
                 onRequestDelete={requestDelete}
+                role={role}
+                onInquiryChanged={() => {
+                  setInquiryError(null);
+                  void loadInbox();
+                }}
+                onInquiryError={setInquiryError}
               />
               <ConversationSection
                 title="שיחות קודמות"
-                rows={filtered.past}
+                items={filtered.past}
                 nowMs={nowMs}
                 chatHref={chatHref}
                 emptyPartnerLabel={emptyPartnerLabel}
                 snapBackSignal={snapBackSignal}
                 onRequestDelete={requestDelete}
+                role={role}
+                onInquiryChanged={() => {
+                  setInquiryError(null);
+                  void loadInbox();
+                }}
+                onInquiryError={setInquiryError}
               />
             </div>
           )}
@@ -563,7 +663,7 @@ export function ParentBookingChatInbox() {
       dashboardHref="/parent/dashboard"
       chatHref={(bookingId) => `/parent/chat/${encodeURIComponent(bookingId)}`}
       emptyPartnerLabel="בייביסיטר"
-      emptyDescription="שלחו הודעה ממשמרת פעילה או מפרופיל בייביסיטר לאחר תיאום משמרת."
+      emptyDescription="שלחו פניית היכרות או בקשת משמרת לבייביסיטרית כדי להתחיל שיחה."
       emptyActionHref="/parent/search"
       emptyActionLabel="לחיפוש בייביסיטרים"
       tourAnchor="messages-chat"
@@ -578,7 +678,7 @@ export function SitterBookingChatInbox() {
       dashboardHref="/sitter/dashboard"
       chatHref={(bookingId) => `/sitter/chat/${encodeURIComponent(bookingId)}`}
       emptyPartnerLabel="הורה"
-      emptyDescription="כאן יופיעו שיחות עם הורים ממשמרות שיש בהן הודעות."
+      emptyDescription="כאן יופיעו פניות היכרות ושיחות ממשמרות."
       tourAnchor="sitter-messages-chat"
     />
   );

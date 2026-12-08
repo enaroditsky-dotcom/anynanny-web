@@ -76,6 +76,35 @@ export async function respondToInquiry(
   return { ok: true, status: row.status };
 }
 
+export async function cancelIntroductoryInquiry(
+  supabase: SupabaseClient,
+  inquiryId: string
+): Promise<{ ok: true; status: string } | { ok: false; message: string }> {
+  if (!inquiryId) return { ok: false, message: inquiryReasonMessage("invalid") };
+  const { data, error } = await supabase.rpc("cancel_introductory_inquiry", {
+    p_inquiry_id: inquiryId
+  });
+  if (error) return { ok: false, message: "לא ניתן לבטל את הפנייה." };
+  const row = (data ?? {}) as { ok?: boolean; reason?: string | null; status?: string | null };
+  if (!row.ok || !row.status) return { ok: false, message: inquiryReasonMessage(row.reason) };
+  return { ok: true, status: row.status };
+}
+
+export function toInquiryMessage(row: OwnInquiry) {
+  return {
+    id: row.id,
+    status: row.status,
+    body: row.body,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    counterpartName: row.counterpartName,
+    counterpartPublicId: row.counterpartPublicId,
+    lastMessageAt: row.lastMessageAt,
+    lastMessagePreview: row.lastMessagePreview,
+    unread: row.unread
+  };
+}
+
 export async function revealGrantedPhone(
   supabase: SupabaseClient,
   sitterId: string

@@ -96,7 +96,7 @@ assert.doesNotMatch(parentDashboard, /SitterWorkCenter|SitterProfileBoostBanner|
 assert.match(shiftsPage, /sitterShiftsBoardViewFromParam/);
 assert.match(shiftsPage, /sitterCalendarRangeFromParam/);
 assert.equal(SITTER_PENDING_REQUESTS_HREF, "/sitter/shifts?view=pending");
-assert.equal(SITTER_INQUIRIES_HREF, "/sitter/inquiries");
+assert.equal(SITTER_INQUIRIES_HREF, "/sitter/messages");
 assert.equal(SITTER_UPCOMING_WEEK_SHIFTS_HREF, "/sitter/shifts?view=calendar&range=week");
 assert.equal(sitterShiftsBoardViewFromParam("pending"), "pending");
 assert.equal(sitterShiftsBoardViewFromParam("nope"), "calendar");

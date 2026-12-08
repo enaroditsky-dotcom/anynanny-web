@@ -67,9 +67,10 @@ assert.match(phoneRoute, /revealGrantedPhone/);
 assert.match(phoneRoute, /phone: null/);
 assert.doesNotMatch(phoneRoute, /payout_bit_phone|payout_paybox_phone/);
 
-const inbox = read("components/sitter/sitter-inquiry-inbox.tsx");
+const inbox = read("components/inquiries/inquiry-messages-list.tsx");
 assert.match(inbox, /מאשרת יצירת קשר/);
 assert.match(inbox, /דוחה את הפנייה/);
+assert.match(inbox, /ביטול הפנייה/);
 assert.match(inbox, /row\.status === "open"/);
 
 const server = read("lib/inquiries/server.ts");
@@ -80,10 +81,15 @@ assert.match(server, /respond_introductory_inquiry/);
 assert.match(server, /reveal_granted_contact_phone/);
 assert.doesNotMatch(server, /payout_bit_phone|payout_paybox_phone/);
 
-assert.equal(notificationHrefForKind("introductory_inquiry", "sitter", {}), "/sitter/inquiries");
+assert.equal(notificationHrefForKind("introductory_inquiry", "sitter", {}), "/sitter/messages");
 assert.equal(
-  notificationHrefForKind("introductory_inquiry", "parent", { sitter_id: "sitter-1" }),
-  "/parent/sitter/sitter-1"
+  notificationHrefForKind("introductory_inquiry", "sitter", { inquiry_id: "inq-1" }),
+  "/sitter/messages?inquiry=inq-1"
+);
+assert.equal(notificationHrefForKind("introductory_inquiry", "parent", { sitter_id: "sitter-1" }), "/parent/messages");
+assert.equal(
+  notificationHrefForKind("introductory_inquiry", "parent", { inquiry_id: "inq-1" }),
+  "/parent/messages?inquiry=inq-1"
 );
 assert.equal(notificationDedupeKey("introductory_inquiry", { inquiryId: "inq-1" }), "inq-1");
 

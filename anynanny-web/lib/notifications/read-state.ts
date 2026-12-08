@@ -10,6 +10,7 @@ export type MarkNotificationsReadInput = {
   ids?: string[];
   kind?: CanonicalNotificationKind | CanonicalNotificationKind[];
   bookingId?: string;
+  inquiryId?: string;
 };
 
 function isDuplicateNotificationError(message: string, code?: string): boolean {
@@ -59,8 +60,9 @@ export async function markNotificationsRead(
     .map((kind) => kind.trim())
     .filter(Boolean);
   const bookingId = input.bookingId?.trim() ?? "";
+  const inquiryId = input.inquiryId?.trim() ?? "";
 
-  if (ids.length === 0 && kinds.length === 0 && !bookingId) {
+  if (ids.length === 0 && kinds.length === 0 && !bookingId && !inquiryId) {
     return { updated: 0, error: null };
   }
 
@@ -74,6 +76,7 @@ export async function markNotificationsRead(
   if (kinds.length === 1) query = query.eq("kind", kinds[0]);
   else if (kinds.length > 1) query = query.in("kind", kinds);
   if (bookingId) query = query.filter("payload->>booking_id", "eq", bookingId);
+  if (inquiryId) query = query.filter("payload->>inquiry_id", "eq", inquiryId);
 
   const { data, error } = await query.select("id");
   if (error) {

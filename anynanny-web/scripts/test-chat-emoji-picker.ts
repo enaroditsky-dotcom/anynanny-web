@@ -56,17 +56,20 @@ assert.ok(CHAT_EMOJI_CATALOG.length >= 48);
 assert.equal(new Set(CHAT_EMOJI_CATALOG).size, CHAT_EMOJI_CATALOG.length);
 
 const chat = read("components/chat/ChatInterface.tsx");
-assert.match(chat, /ChatComposerEmojiControl/);
+const surface = read("components/chat/chat-thread-surface.tsx");
+assert.match(chat, /ChatThreadSurface/);
+assert.match(surface, /ChatComposerEmojiControl/);
 assert.match(chat, /insertTextAtSelection/);
 assert.match(chat, /insertEmoji/);
 assert.match(chat, /sendBookingMessage/);
 assert.match(chat, /newMessage\.trim\(\)/);
 assert.doesNotMatch(chat, /insertEmoji[\s\S]{0,80}sendBookingMessage/);
-assert.match(chat, /min-h-\[12\.5rem\]/);
-assert.match(chat, /min-w-0 flex-1/);
-assert.match(chat, /min-h-11 shrink-0 rounded-full bg-blue-600/);
-assert.match(chat, /text-\[16px\]/);
+assert.match(surface, /min-h-\[12\.5rem\]/);
+assert.match(surface, /min-w-0 flex-1/);
+assert.match(surface, /min-h-11 shrink-0 rounded-full bg-blue-600/);
+assert.match(surface, /text-\[16px\]/);
 assert.doesNotMatch(chat, /from\("messages"\)\.insert/);
+assert.doesNotMatch(surface, /booking_id/);
 
 const picker = read("components/chat/chat-emoji-picker.tsx");
 assert.match(picker, /data-chat-emoji-toggle/);
