@@ -117,14 +117,14 @@ assert.match(policy, /מסירת ההודעה או סגירתה אינן הסכ�
 assert.match(policy, /אישור שכבר נרשם לגרסה קודמת נשמר/);
 assert.match(policy, /גרסה \{PRIVACY_DOC_VERSION\}/);
 assert.equal(isPrivacyPolicyV12InForce(), true);
-assert.equal(acceptedPrivacyDocVersion(), "1.2");
+assert.equal(acceptedPrivacyDocVersion(), "1.3");
 
 assert.equal(LEGAL_DOC_VERSION, "1.1");
 assert.equal(TERMS_DOC_VERSION, "1.1");
 assert.equal(PRIVACY_DOC_VERSION, "1.2");
 const record = createLegalAcceptanceRecord("2026-08-23T00:00:00.000Z");
 assert.equal(record.terms_version, "1.1");
-assert.equal(record.privacy_version, "1.2");
+assert.equal(record.privacy_version, "1.3");
 
 assert.match(deleteAccount, /removeAuthenticatedUserAvatars\(supabase\)/);
 assert.match(deleteAccount, /supabase\.rpc\("delete_current_user"\)/);
