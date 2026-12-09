@@ -102,8 +102,20 @@ assert.match(guard, /new\.status = 'cancelled'/);
 assert.match(guard, /cannot be cancelled after expiry/);
 assert.match(guard, /cannot expire before 72 hours/);
 
-assert.match(inquiryReasonMessage("cooldown"), /24 שעות/);
+assert.equal(inquiryReasonMessage("cooldown"), "לא ניתן להשלים את הפעולה.");
+assert.doesNotMatch(read("lib/inquiries/messages.ts"), /24 שעות/);
 assert.match(inquiryReasonMessage("daily_limit"), /8/);
+
+const cooldownRemoval = read("supabase/migrations/20261209100000_remove_introductory_inquiry_cooldown.sql");
+assert.match(cooldownRemoval, /lock_parent_daily_contact_requests\(v_parent\)/);
+assert.match(cooldownRemoval, /parent_daily_contact_request_count\(v_parent\) >= 8/);
+assert.match(cooldownRemoval, /v_reason := 'duplicate_open'/);
+assert.match(cooldownRemoval, /is_blocked_pair/);
+assert.match(cooldownRemoval, /is_account_suspended/);
+assert.match(cooldownRemoval, /grant execute on function public\.submit_introductory_inquiry\(uuid, text\) to authenticated/);
+assert.doesNotMatch(cooldownRemoval, /interval '24 hours'|v_reason := 'cooldown'/);
+assert.doesNotMatch(cooldownRemoval, /phone_disclosure_mode|set_phone_disclosure_mode|contact_phone_access_state/);
+assert.doesNotMatch(cooldownRemoval, /delete from public\.introductory_inquiries|drop policy if exists bookings_insert_parent/);
 const cancelled = parseOwnInquiry({
   id: "i1",
   sitter_id: "s1",

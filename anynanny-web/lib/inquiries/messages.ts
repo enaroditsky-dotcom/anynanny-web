@@ -30,8 +30,6 @@ export function inquiryReasonMessage(reason: string | null | undefined): string 
       return "הפנייה בוטלה ולא ניתן לשלוח הודעות חדשות.";
     case "read_only":
       return "לא ניתן לשלוח הודעות חדשות בפנייה הזו.";
-    case "cooldown":
-      return "אפשר לשלוח פנייה חדשה לאותה בייביסיטר אחרי 24 שעות.";
     case "daily_limit":
       return "אפשר לשלוח עד 8 פניות היכרות או בקשות משמרת ביום.";
     case "not_participant":
