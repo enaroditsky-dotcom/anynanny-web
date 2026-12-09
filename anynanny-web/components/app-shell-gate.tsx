@@ -71,8 +71,9 @@ export function isMainLayoutPath(pathname: string): boolean {
 }
 
 /**
- * Canonical bottom inset for page content: fixed BottomNav + elevated FAB
- * + optional AnyNanny Now dock + iOS safe-area.
+ * Canonical bottom inset for page content: fixed BottomNav rail, the raised
+ * Home button, the optional AnyNanny Now dock, and the iOS safe-area.
+ * Applied on the inner scroll content so the inset is actually scrollable.
  */
 const SHELL_BOTTOM_NAV_PADDING =
   "pb-[calc(6.5rem+var(--anynanny-now-dock,0px)+env(safe-area-inset-bottom,0px))]";
