@@ -3,18 +3,23 @@
 import { useId, useState } from "react";
 import { Lock } from "lucide-react";
 import { displayableMaskedPhone } from "@/lib/sitter/masked-phone-display";
+import { sitterPhoneLockGuidance, type SitterPhoneLockContext } from "@/lib/sitter/phone-lock-guidance";
 
 export const SITTER_PHONE_LOCK_LABEL = "הטלפון נעול";
-export const SITTER_PHONE_LOCK_GUIDANCE =
-  "כדי להתקשר או לשלוח WhatsApp לבייביסיטרית, יש לשלוח תחילה פניית היכרות או בקשה לתיאום משמרת.";
+export const SITTER_PHONE_LOCK_GUIDANCE = sitterPhoneLockGuidance();
 
 type MaskedSitterPhoneProps = {
   /** Server-masked display text only. Omit when no masked value exists. */
   maskedPhone?: string | null;
   variant?: "profile" | "search";
+  phoneContext?: SitterPhoneLockContext;
 };
 
-export function MaskedSitterPhone({ maskedPhone = null, variant = "profile" }: MaskedSitterPhoneProps) {
+export function MaskedSitterPhone({
+  maskedPhone = null,
+  variant = "profile",
+  phoneContext
+}: MaskedSitterPhoneProps) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
   const shown = displayableMaskedPhone(maskedPhone);
@@ -49,7 +54,7 @@ export function MaskedSitterPhone({ maskedPhone = null, variant = "profile" }: M
       className="mt-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-medium leading-snug text-[#001F3F]"
       role="status"
     >
-      {SITTER_PHONE_LOCK_GUIDANCE}
+      {sitterPhoneLockGuidance(phoneContext)}
     </p>
   ) : null;
 

@@ -56,7 +56,9 @@ export function InquiryChatThread({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLFormElement>(null);
@@ -75,10 +77,14 @@ export function InquiryChatThread({
   }, []);
 
   const load = useCallback(async () => {
+    setLoadState("loading");
+    setLoadError(null);
+    setActionError(null);
     const auth = await resolveBrowserAuth();
     const supabase = getSupabaseBrowserClient();
     if (!auth.ok || !supabase) {
-      setError(auth.ok ? "Supabase לא זמין" : "יש להתחבר מחדש");
+      setLoadError(auth.ok ? "Supabase לא זמין" : "יש להתחבר מחדש");
+      setLoadState("error");
       return;
     }
     setUserId(auth.userId);
@@ -99,10 +105,11 @@ export function InquiryChatThread({
     ]);
     if (threadError || !next.ok) {
       setThread(next);
-      setError(threadError ? "לא ניתן לטעון את השיחה." : inquiryReasonMessage(next.reason));
+      setLoadError(threadError ? "לא ניתן לטעון את השיחה." : inquiryReasonMessage(next.reason));
+      setLoadState("error");
       return;
     }
-    setError(null);
+    setLoadState("ready");
     setThread((current) => ({ ...next, messages: mergeInquiryMessages(next.messages, current?.messages ?? []) }));
     await markInquiryMessagesRead(supabase, inquiryId);
     await markNotificationsReadBestEffort(supabase, auth.userId, {
@@ -177,7 +184,7 @@ export function InquiryChatThread({
     if (!supabase || !userId) return;
     const text = draft.trim();
     setSending(true);
-    setError(null);
+    setActionError(null);
     const result = await sendInquiryMessage(supabase, inquiryId, text);
     setSending(false);
     if (result.message) {
@@ -186,7 +193,7 @@ export function InquiryChatThread({
       applyMessages(result.message, inquiryId);
       return;
     }
-    setError(result.error ?? inquiryReasonMessage(result.reason));
+    setActionError(result.error ?? inquiryReasonMessage(result.reason));
     if (result.reason && result.reason !== "invalid") {
       setThread((current) => (current ? { ...current, writable: false, status: result.reason } : current));
     }
@@ -194,7 +201,7 @@ export function InquiryChatThread({
 
   async function act(decision: "acknowledge" | "decline" | "cancel") {
     setBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       const response = await fetch(endpoint, {
         method: "POST",
@@ -204,7 +211,7 @@ export function InquiryChatThread({
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) {
-        setError(data?.error || inquiryReasonMessage(null));
+        setActionError(data?.error || inquiryReasonMessage(null));
         return;
       }
       await load();
@@ -225,8 +232,8 @@ export function InquiryChatThread({
           {counterpartName || fallbackName}
         </h1>
       </div>
-      {error ? <p className="text-sm font-bold text-rose-700">{error}</p> : null}
-      {thread?.ok && thread.status === "open" && role === "sitter" ? (
+      {loadState === "ready" && actionError ? <p className="text-sm font-bold text-rose-700">{actionError}</p> : null}
+      {loadState === "ready" && thread?.ok && thread.status === "open" && role === "sitter" ? (
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -246,18 +253,29 @@ export function InquiryChatThread({
           </button>
         </div>
       ) : null}
-      {thread?.ok && thread.status === "open" && role === "parent" ? (
+      {loadState === "ready" && thread?.ok && thread.status === "open" && role === "parent" ? (
         <div className="text-right">
           <InquiryCancelButton
             inquiryId={inquiryId}
             disabled={busy}
             onSuccess={() => void load()}
-            onError={setError}
+            onError={setActionError}
           />
         </div>
       ) : null}
       <div className="flex flex-col overflow-hidden rounded-2xl border border-navy-header/10 bg-gray-50 shadow-sm" dir="rtl">
-        {userId && thread?.ok ? (
+        {loadState === "error" ? (
+          <div className="space-y-2 p-4 text-right">
+            <p className="text-sm font-bold text-rose-700">{loadError || "לא ניתן לטעון את השיחה."}</p>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-[#001F3F]"
+            >
+              נסו שוב
+            </button>
+          </div>
+        ) : loadState === "ready" && userId && thread?.ok ? (
           <ChatThreadSurface
             messages={thread?.messages ?? []}
             userId={userId}

@@ -47,6 +47,7 @@ type ParentSitterProfileCardProps = {
   onBook: () => void;
   bookingNotice?: ReactNode;
   inquiryStatus?: InquiryStatus | null;
+  hasPendingBooking?: boolean;
   onSubmitInquiry: (body: string) => Promise<{ ok: boolean; message: string }>;
 };
 
@@ -127,6 +128,7 @@ export function ParentSitterProfileCard({
   onBook,
   bookingNotice = null,
   inquiryStatus = null,
+  hasPendingBooking = false,
   onSubmitInquiry
 }: ParentSitterProfileCardProps) {
   const [reviewsOpen, setReviewsOpen] = useState(false);
@@ -184,7 +186,11 @@ export function ParentSitterProfileCard({
           {model.grantedPhone ? (
             <GrantedSitterPhone phone={model.grantedPhone} />
           ) : (
-            <MaskedSitterPhone variant="profile" maskedPhone={model.maskedPhone ?? null} />
+            <MaskedSitterPhone
+              variant="profile"
+              maskedPhone={model.maskedPhone ?? null}
+              phoneContext={{ inquiryStatus, hasPendingBooking }}
+            />
           )}
           <ProfileFact label="גיל" value={ageValue(model.ageLabel)} />
           <ProfileFact label="ניסיון" value={model.experienceLabel} />
@@ -221,7 +227,15 @@ export function ParentSitterProfileCard({
             <ActionHelp align="left" text="להכיר ולשאול שאלות, בלי להזמין משמרת" />
           </div>
         </div>
-        {composerOpen ? (
+        {inquiryStatus === "open" ? (
+          <div className="space-y-1 rounded-xl border border-[#C5A059]/50 bg-[#FFF8E8] px-3 py-2 text-right" role="status">
+            <p className="text-sm font-bold text-[#5C4314]">הפנייה נשלחה וממתינה לתשובה.</p>
+            <p className="text-sm text-[#5C4314]">ניתן לעקוב אחר הפנייה ולבטל אותה באזור ההודעות.</p>
+            <Link href="/parent/messages" className="inline-flex min-h-11 items-center text-sm font-bold text-[#001F3F] underline">
+              מעבר להודעות
+            </Link>
+          </div>
+        ) : composerOpen ? (
           <form
             id="introductory-inquiry-composer"
             className="space-y-2 rounded-xl border border-[#C5A059]/50 bg-[#FFF8E8] px-3 py-2 text-right"
@@ -235,38 +249,30 @@ export function ParentSitterProfileCard({
               setInquiryBusy(true);
               void onSubmitInquiry(inquiryBody.trim())
                 .then((result) => {
-                  setInquiryMessage(result.message);
+                  setInquiryMessage(result.ok ? null : result.message);
                   if (result.ok) setInquiryBody("");
                 })
                 .finally(() => setInquiryBusy(false));
             }}
           >
-            {inquiryStatus === "open" ? (
-              <p className="text-sm font-bold text-[#5C4314]" role="status">
-                הפנייה ממתינה לתשובה.
-              </p>
-            ) : (
-              <>
-                <label className="block text-sm font-bold text-[#5C4314]" htmlFor="introductory-inquiry-body">
-                  פניית היכרות
-                </label>
-                <textarea
-                  id="introductory-inquiry-body"
-                  value={inquiryBody}
-                  maxLength={INQUIRY_BODY_MAX}
-                  rows={4}
-                  onChange={(event) => setInquiryBody(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#001F3F]"
-                />
-                <button
-                  type="submit"
-                  disabled={inquiryBusy}
-                  className="min-h-11 w-full rounded-xl bg-[#001F3F] text-sm font-bold text-white disabled:opacity-70"
-                >
-                  שליחת פנייה
-                </button>
-              </>
-            )}
+            <label className="block text-sm font-bold text-[#5C4314]" htmlFor="introductory-inquiry-body">
+              פניית היכרות
+            </label>
+            <textarea
+              id="introductory-inquiry-body"
+              value={inquiryBody}
+              maxLength={INQUIRY_BODY_MAX}
+              rows={4}
+              onChange={(event) => setInquiryBody(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#001F3F]"
+            />
+            <button
+              type="submit"
+              disabled={inquiryBusy}
+              className="min-h-11 w-full rounded-xl bg-[#001F3F] text-sm font-bold text-white disabled:opacity-70"
+            >
+              שליחת פנייה
+            </button>
             {inquiryMessage ? (
               <p className="text-sm font-bold text-[#5C4314]" role="status">
                 {inquiryMessage}

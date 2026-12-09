@@ -18,6 +18,9 @@ import { runParentSitterSearch } from "@/lib/sitter/parent-sitter-search";
 import { applyFavoritesOnlyFilter, parentFavoritesSearchEmptyMessage } from "@/lib/favorites/parent-favorite-rules";
 import { listParentFavoriteSitterIds } from "@/lib/favorites/parent-favorites";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { BOOKINGS_TABLE } from "@/lib/bookings/constants";
+import { relevantInquiryStatusForSitter } from "@/lib/inquiries/messages";
+import type { SitterPhoneLockContext } from "@/lib/sitter/phone-lock-guidance";
 
 function normalizeParentSearchError(error: string | null): string | null {
   if (!error) return null;
@@ -28,7 +31,7 @@ function normalizeParentSearchError(error: string | null): string | null {
 function ParentSearchResultsInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isLoading, signedIn, effectiveRole, authRetryExhausted, retryAuthentication } = useAuth();
+  const { isLoading, signedIn, effectiveRole, user, authRetryExhausted, retryAuthentication } = useAuth();
 
   const searchQuery = searchParams.toString();
 
@@ -46,6 +49,7 @@ function ParentSearchResultsInner() {
 
   const [sitters, setSitters] = useState<PublicSitterSearchCard[]>([]);
   const [grantedPhones, setGrantedPhones] = useState<Record<string, string>>({});
+  const [phoneContextBySitter, setPhoneContextBySitter] = useState<Record<string, SitterPhoneLockContext>>({});
   const [listLoading, setListLoading] = useState(true);
   const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -57,6 +61,7 @@ function ParentSearchResultsInner() {
     const sitterIds = cards.map((card) => card.id).filter((id) => id.trim().length > 0);
     if (sitterIds.length === 0) {
       setGrantedPhones({});
+      setPhoneContextBySitter({});
       return;
     }
     try {
@@ -70,17 +75,56 @@ function ParentSearchResultsInner() {
       const json = (await response.json().catch(() => null)) as { phones?: Record<string, unknown> } | null;
       if (!response.ok || !json?.phones || typeof json.phones !== "object") {
         setGrantedPhones({});
-        return;
+      } else {
+        const next: Record<string, string> = {};
+        for (const [id, phone] of Object.entries(json.phones)) {
+          if (typeof phone === "string" && phone.trim()) next[id] = phone;
+        }
+        setGrantedPhones(next);
       }
-      const next: Record<string, string> = {};
-      for (const [id, phone] of Object.entries(json.phones)) {
-        if (typeof phone === "string" && phone.trim()) next[id] = phone;
-      }
-      setGrantedPhones(next);
     } catch {
       setGrantedPhones({});
     }
-  }, []);
+
+    const context: Record<string, SitterPhoneLockContext> = {};
+    const inquiryRows: Array<{ sitterId?: string | null; status?: string | null; createdAt?: string | null }> = [];
+    try {
+      const inquiryResponse = await fetch("/api/parent/inquiries", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      const inquiryJson = (await inquiryResponse.json().catch(() => null)) as {
+        inquiries?: Array<{ sitterId?: string; status?: string; createdAt?: string }>;
+      } | null;
+      if (inquiryResponse.ok && Array.isArray(inquiryJson?.inquiries)) {
+        inquiryRows.push(...inquiryJson.inquiries);
+      }
+    } catch {
+      inquiryRows.length = 0;
+    }
+    const pendingIds = new Set<string>();
+    const supabase = getSupabaseBrowserClient();
+    if (user?.id && supabase) {
+      const { data } = await supabase
+        .from(BOOKINGS_TABLE)
+        .select("sitter_id")
+        .eq("parent_id", user.id)
+        .eq("status", "pending")
+        .in("sitter_id", sitterIds);
+      for (const row of data ?? []) {
+        const id = String((row as { sitter_id?: string }).sitter_id ?? "").trim();
+        if (id) pendingIds.add(id);
+      }
+    }
+    for (const id of sitterIds) {
+      const inquiryStatus = relevantInquiryStatusForSitter(inquiryRows, id);
+      context[id] = {
+        inquiryStatus,
+        hasPendingBooking: pendingIds.has(id)
+      };
+    }
+    setPhoneContextBySitter(context);
+  }, [user?.id]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -218,7 +262,7 @@ function ParentSearchResultsInner() {
         </header>
       ) : null}
       {/* justify-end on this RTL page places the link on the physical left. */}
-      <div className="sticky top-0 z-20 bg-[#FDFBF6] px-1 py-1">
+      <div className="relative bg-[#FDFBF6] px-1 py-1">
         <div className="flex justify-end">
           <Link
             href={parentSearchFiltersPath(filters)}
@@ -270,6 +314,7 @@ function ParentSearchResultsInner() {
                   sitter={s}
                   query={searchQuery}
                   grantedPhone={grantedPhones[s.id] ?? null}
+                  phoneContext={phoneContextBySitter[s.id]}
                 />
               ))}
             </section>

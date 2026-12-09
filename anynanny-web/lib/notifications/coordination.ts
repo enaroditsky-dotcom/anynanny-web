@@ -128,10 +128,57 @@ export function coordinationNotificationTitle(
   return COORDINATION_TITLE[kind] || String(fallbackTitle ?? "").trim() || "עדכון תיאום משמרת";
 }
 
+const HEBREW_TEXT = /[\u0590-\u05FF]/;
+
+export function introductoryInquiryNotificationTitle(
+  storedTitle: string | null | undefined,
+  payload?: CanonicalNotificationPayload | null
+): string {
+  const stored = String(storedTitle ?? "").trim();
+  if (HEBREW_TEXT.test(stored)) return stored;
+  if (String(payload?.message_id ?? "").trim()) return "הודעה חדשה בפניית היכרות";
+  switch (String(payload?.status ?? "")) {
+    case "cancelled":
+      return "הפנייה בוטלה";
+    case "acknowledged":
+      return "אושר יצירת קשר";
+    case "declined":
+      return "הפנייה נדחתה";
+    case "expired":
+      return "הפנייה פגה";
+    default:
+      return "פניית היכרות";
+  }
+}
+
+export function introductoryInquiryNotificationBody(
+  storedBody: string | null | undefined,
+  payload?: CanonicalNotificationPayload | null
+): string {
+  const stored = String(storedBody ?? "").trim();
+  if (String(payload?.message_id ?? "").trim() || HEBREW_TEXT.test(stored)) return stored;
+  switch (String(payload?.status ?? "")) {
+    case "cancelled":
+      return "ההורה ביטל את פניית ההיכרות.";
+    case "acknowledged":
+      return "הבייביסיטרית אישרה יצירת קשר.";
+    case "declined":
+      return "הבייביסיטרית דחתה את הפנייה.";
+    case "expired":
+      return "הפנייה לא נענתה ופגה אחרי 72 שעות.";
+    default:
+      return "התקבלה פניית היכרות חדשה.";
+  }
+}
+
 export function globalOperationalNotificationTitle(
   kind: GlobalOperationalNotificationKind,
-  fallbackTitle?: string | null
+  fallbackTitle?: string | null,
+  payload?: CanonicalNotificationPayload | null
 ): string {
+  if (kind === "introductory_inquiry") {
+    return introductoryInquiryNotificationTitle(fallbackTitle, payload);
+  }
   if (isCoordinationNotificationKind(kind)) {
     return coordinationNotificationTitle(kind, fallbackTitle);
   }
@@ -208,8 +255,15 @@ export function mapCoordinationNotificationRow(row: Record<string, unknown>): Co
   return {
     id,
     kind: kindRaw,
-    title: globalOperationalNotificationTitle(kindRaw, row.title != null ? String(row.title) : null),
-    body: String(row.body ?? "").trim(),
+    title: globalOperationalNotificationTitle(
+      kindRaw,
+      row.title != null ? String(row.title) : null,
+      payload
+    ),
+    body:
+      kindRaw === "introductory_inquiry"
+        ? introductoryInquiryNotificationBody(row.body != null ? String(row.body) : null, payload)
+        : String(row.body ?? "").trim(),
     payload,
     created_at: String(row.created_at ?? ""),
     read_at: readAt,

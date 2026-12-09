@@ -97,6 +97,7 @@ export function toInquiryMessage(row: OwnInquiry) {
     body: row.body,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
+    sitterId: row.sitterId,
     counterpartName: row.counterpartName,
     counterpartPublicId: row.counterpartPublicId,
     lastMessageAt: row.lastMessageAt,

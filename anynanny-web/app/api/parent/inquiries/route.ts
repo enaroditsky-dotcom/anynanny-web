@@ -6,6 +6,7 @@ import {
   submitIntroductoryInquiry,
   toInquiryMessage
 } from "@/lib/inquiries/server";
+import { selectRelevantOwnInquiry } from "@/lib/inquiries/messages";
 
 export async function GET(request: Request) {
   const gate = await requireInquiryRole("parent");
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
   if (!sitterId) {
     return NextResponse.json({ inquiries: rows.map(toInquiryMessage) });
   }
-  const row = rows.find((item) => item.sitterId === sitterId) ?? null;
+  const row = selectRelevantOwnInquiry(rows, sitterId);
   if (!row) return NextResponse.json({ inquiry: null });
   return NextResponse.json({
     inquiry: { id: row.id, status: row.status, expiresAt: row.expiresAt }

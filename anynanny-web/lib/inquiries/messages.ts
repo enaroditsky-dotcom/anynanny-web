@@ -117,6 +117,41 @@ export function inquiryPreview(row: Pick<InquiryInboxRow, "lastMessagePreview" |
 
 const STATUSES = new Set<InquiryStatus>(["open", "acknowledged", "declined", "cancelled", "expired"]);
 
+const INQUIRY_STATUS_RANK: Record<InquiryStatus, number> = {
+  open: 0,
+  acknowledged: 1,
+  declined: 2,
+  cancelled: 3,
+  expired: 4
+};
+
+/** Prefer an inquiry that still blocks a duplicate, then the latest row. */
+export function relevantInquiryStatusForSitter(
+  rows: readonly { sitterId?: string | null; status?: string | null; createdAt?: string | null }[],
+  sitterId: string
+): InquiryStatus | null {
+  const target = sitterId.trim();
+  const matches = rows.filter((row) => String(row.sitterId ?? "").trim() === target && STATUSES.has(String(row.status ?? "") as InquiryStatus));
+  if (matches.length === 0) return null;
+  const chosen = [...matches].sort((left, right) => {
+    const rank =
+      INQUIRY_STATUS_RANK[left.status as InquiryStatus] - INQUIRY_STATUS_RANK[right.status as InquiryStatus];
+    if (rank !== 0) return rank;
+    return String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? ""));
+  })[0];
+  return chosen.status as InquiryStatus;
+}
+
+export function selectRelevantOwnInquiry(rows: readonly OwnInquiry[], sitterId: string): OwnInquiry | null {
+  const matches = rows.filter((row) => row.sitterId === sitterId);
+  if (matches.length === 0) return null;
+  return [...matches].sort((left, right) => {
+    const rank = INQUIRY_STATUS_RANK[left.status] - INQUIRY_STATUS_RANK[right.status];
+    if (rank !== 0) return rank;
+    return String(right.createdAt).localeCompare(String(left.createdAt));
+  })[0];
+}
+
 export function parseOwnInquiry(value: unknown): OwnInquiry | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;

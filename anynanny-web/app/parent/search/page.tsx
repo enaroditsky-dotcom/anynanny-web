@@ -8,11 +8,18 @@ import { AuthRetryStatus } from "@/lib/auth/use-online-retry-nonce";
 import { MainLayout } from "@components/layout/MainLayout";
 import { ParentSearchFiltersBar } from "@/components/parent/parent-search-filters";
 import {
+  defaultParentSearchFilters,
   normalizeParentSearchFilters,
   parentSearchResultsPath,
   parseFiltersFromSearchParams,
   type ParentSearchFilters
 } from "@/lib/sitter/parent-search-filters";
+import {
+  clearParentSearchMemory,
+  parentSearchFiltersEqual,
+  readParentSearchMemory,
+  writeParentSearchMemory
+} from "@/lib/sitter/parent-search-memory";
 import {
   validateParentSearchCriteria,
   type ParentSearchMandatoryField
@@ -27,7 +34,7 @@ import {
 function ParentSearchContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isLoading, signedIn, effectiveRole, authRetryExhausted, retryAuthentication } = useAuth();
+  const { isLoading, signedIn, effectiveRole, user, authRetryExhausted, retryAuthentication } = useAuth();
   const searchQuery = searchParams.toString();
   const [draftFilters, setDraftFilters] = useState<ParentSearchFilters>(() =>
     parseFiltersFromSearchParams(searchParams)
@@ -37,8 +44,15 @@ function ParentSearchContent() {
   const [invalidFields, setInvalidFields] = useState<ParentSearchMandatoryField[]>([]);
 
   useEffect(() => {
-    setDraftFilters(parseFiltersFromSearchParams(new URLSearchParams(searchQuery)));
-  }, [searchQuery]);
+    if (isLoading || !signedIn || effectiveRole !== "parent" || !user?.id) return;
+    const fromUrl = parseFiltersFromSearchParams(new URLSearchParams(searchQuery));
+    if (searchQuery && !parentSearchFiltersEqual(fromUrl, defaultParentSearchFilters())) {
+      setDraftFilters(fromUrl);
+      writeParentSearchMemory(user.id, fromUrl);
+      return;
+    }
+    setDraftFilters(readParentSearchMemory(user.id) ?? defaultParentSearchFilters());
+  }, [effectiveRole, isLoading, searchQuery, signedIn, user?.id]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -64,9 +78,20 @@ function ParentSearchContent() {
 
     setSearchError(null);
     setInvalidFields([]);
+    if (user?.id) writeParentSearchMemory(user.id, filters);
     setNavigating(true);
     router.push(parentSearchResultsPath(filters));
-  }, [draftFilters, router]);
+  }, [draftFilters, router, user?.id]);
+
+  const handleClear = useCallback(() => {
+    const empty = defaultParentSearchFilters();
+    setDraftFilters(empty);
+    setSearchError(null);
+    setInvalidFields([]);
+    setNavigating(false);
+    if (user?.id) clearParentSearchMemory(user.id);
+    if (searchQuery) router.replace("/parent/search");
+  }, [router, searchQuery, user?.id]);
 
   const authSettled = !isLoading;
   const showContent = authSettled && signedIn && effectiveRole === "parent";
@@ -108,7 +133,9 @@ function ParentSearchContent() {
               filters={draftFilters}
               invalidFields={invalidFields}
               onChange={(next) => {
-                setDraftFilters(normalizeParentSearchFilters(next));
+                const normalized = normalizeParentSearchFilters(next);
+                setDraftFilters(normalized);
+                if (user?.id) writeParentSearchMemory(user.id, normalized);
                 if (searchError) setSearchError(null);
                 if (invalidFields.length > 0) setInvalidFields([]);
               }}
@@ -133,6 +160,13 @@ function ParentSearchContent() {
                 <LongPrimaryCtaContent icon={<Search className={LONG_PRIMARY_CTA_ICON_CLASS} />}>
                   {PARENT_SITTER_SEARCH_CTA_LABEL}
                 </LongPrimaryCtaContent>
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                className="mt-2 min-h-11 w-full rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-[#001F3F]"
+              >
+                נקה את תנאי החיפוש
               </button>
             </div>
           </div>

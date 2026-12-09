@@ -50,14 +50,11 @@ export function InquiryConversationCard({
       </span>
       <Link
         href={inquiryConversationHref(role, row.id)}
-        className="flex min-w-0 flex-row-reverse items-center justify-between gap-3 px-4 pb-2 pt-6"
+        className="flex min-w-0 items-center justify-between gap-3 px-4 pb-2 pt-6"
       >
-        <span className="text-xs tabular-nums text-slate-500">{activityLabel}</span>
+        <MessageCircle className={`h-5 w-5 shrink-0 ${past ? "text-slate-400" : "text-[#001F3F]"}`} aria-hidden />
         <span className="min-w-0 flex-1 text-right">
-          <span className="flex min-w-0 items-center justify-end gap-1.5">
-            {row.unread ? (
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#C5A059]" aria-label="לא נקרא" />
-            ) : null}
+          <span className="flex min-w-0 items-center justify-start gap-1.5">
             <span className={`truncate text-sm font-semibold ${past ? "text-slate-700" : "text-[#001F3F]"}`}>
               {partnerLabel}
             </span>
@@ -66,15 +63,18 @@ export function InquiryConversationCard({
                 {row.counterpartPublicId} ID
               </span>
             ) : null}
+            {row.unread ? (
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#C5A059]" aria-label="לא נקרא" />
+            ) : null}
           </span>
-          <span className="mt-0.5 block truncate text-xs text-slate-500">{preview}</span>
+          <span className="mt-0.5 block truncate text-right text-xs text-slate-500">{preview}</span>
           {statusLabel ? (
-            <span className={`mt-0.5 block text-[11px] font-medium ${past ? "text-orange-800/90" : "text-slate-500"}`}>
+            <span className={`mt-0.5 block text-right text-[11px] font-medium ${past ? "text-orange-800/90" : "text-slate-500"}`}>
               {statusLabel}
             </span>
           ) : null}
         </span>
-        <MessageCircle className={`h-5 w-5 shrink-0 ${past ? "text-slate-400" : "text-[#001F3F]"}`} aria-hidden />
+        <span className="text-xs tabular-nums text-slate-500">{activityLabel}</span>
       </Link>
       {role === "parent" && row.status === "open" ? (
         <div className="px-4 pb-3 text-right">
