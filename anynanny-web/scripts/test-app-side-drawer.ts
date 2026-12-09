@@ -85,6 +85,11 @@ assert.doesNotMatch(gate, /will-change|translate-x-|signOut|logoutAndRedirect/);
 assert.match(frame, /APP_SHELL_SCROLL_ID/);
 assert.match(frame, /overflow-y-auto/);
 assert.match(frame, /drawerActive \? "overflow-hidden overscroll-none" : "overflow-y-auto overscroll-y-contain"/);
+assert.match(frame, /grid min-h-full min-w-0 w-full/);
+assert.doesNotMatch(
+  frame,
+  /overflow-y-auto overscroll-y-contain",\s*\n\s*scrollClassName/
+);
 assert.match(frame, /\[&_\*\]:!pointer-events-none/);
 assert.equal((frame.match(/inert=\{phase !== "closed"\}/g) ?? []).length, 2);
 assert.match(frame, /h-dvh/);

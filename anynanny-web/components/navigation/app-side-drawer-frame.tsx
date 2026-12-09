@@ -102,13 +102,19 @@ export function AppSideDrawerFrame({
             ref={scrollRef}
             className={[
               "min-h-0 min-w-0 flex-1 overflow-x-hidden",
-              drawerActive ? "overflow-hidden overscroll-none" : "overflow-y-auto overscroll-y-contain",
-              scrollClassName ?? ""
-            ]
-              .filter(Boolean)
-              .join(" ")}
+              drawerActive ? "overflow-hidden overscroll-none" : "overflow-y-auto overscroll-y-contain"
+            ].join(" ")}
           >
-            {children}
+            {/*
+             * Bottom clearance is content, not padding on the scroller.
+             * iOS does not include padding of the overflow element in the
+             * scrollable range, so the last control stops under the fixed nav.
+             */}
+            <div
+              className={["grid min-h-full min-w-0 w-full", scrollClassName ?? ""].filter(Boolean).join(" ")}
+            >
+              {children}
+            </div>
           </div>
         </div>
         <div className={drawerActive ? "[&_*]:!pointer-events-none" : undefined} inert={phase !== "closed"}>
