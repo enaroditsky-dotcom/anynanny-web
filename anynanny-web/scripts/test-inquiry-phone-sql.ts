@@ -279,18 +279,19 @@ begin
     raise exception 'cancelled inquiry still revealed a phone: %', phone;
   end if;
   v := public.submit_introductory_inquiry('22222222-2222-4222-8222-222222222222', 'שוב');
-  if v->>'reason' is distinct from 'cooldown' then
-    raise exception 'expected cooldown, got %', v;
+  if coalesce((v->>'ok')::boolean, false) is not true then
+    raise exception 'cancelled inquiry blocked a new inquiry: %', v;
+  end if;
+  if v->>'reason' = 'cooldown' then
+    raise exception 'cooldown still blocked a new inquiry: %', v;
   end if;
 
   select count(*) into kept from public.introductory_inquiries
-  where id = (
-    select id from public.introductory_inquiries
-    where parent_id = '11111111-1111-4111-8111-111111111111'
-    limit 1
-  );
+  where parent_id = '11111111-1111-4111-8111-111111111111'
+    and sitter_id = '22222222-2222-4222-8222-222222222222'
+    and status = 'cancelled';
   if kept <> 1 then
-    raise exception 'cancelled inquiry was deleted';
+    raise exception 'cancelled inquiry was deleted, count %', kept;
   end if;
 end $$;
 
@@ -1235,6 +1236,7 @@ async function runPgliteDatabaseTests(): Promise<void> {
     await psql(read("supabase/migrations/20261206180000_inquiry_cancel_cooldown_and_immediate_phone.sql"));
     await psql(read("supabase/migrations/20261206200000_submit_booking_request.sql"));
     await psql(read("supabase/migrations/20261207120000_inquiry_messages.sql"));
+    await psql(read("supabase/migrations/20261209100000_remove_introductory_inquiry_cooldown.sql"));
     await psql(read("supabase/migrations/20261208140000_revoke_direct_booking_insert.sql"));
     await psql(checks);
 
@@ -1339,6 +1341,7 @@ async function runNativeDatabaseTests(): Promise<void> {
     await psql(read("supabase/migrations/20261206180000_inquiry_cancel_cooldown_and_immediate_phone.sql"));
     await psql(read("supabase/migrations/20261206200000_submit_booking_request.sql"));
     await psql(read("supabase/migrations/20261207120000_inquiry_messages.sql"));
+    await psql(read("supabase/migrations/20261209100000_remove_introductory_inquiry_cooldown.sql"));
     await psql(read("supabase/migrations/20261208140000_revoke_direct_booking_insert.sql"));
     await psql(checks);
 
@@ -1419,6 +1422,7 @@ async function main(): Promise<void> {
     await psql(read("supabase/migrations/20261206180000_inquiry_cancel_cooldown_and_immediate_phone.sql"));
     await psql(read("supabase/migrations/20261206200000_submit_booking_request.sql"));
     await psql(read("supabase/migrations/20261207120000_inquiry_messages.sql"));
+    await psql(read("supabase/migrations/20261209100000_remove_introductory_inquiry_cooldown.sql"));
     await psql(read("supabase/migrations/20261208140000_revoke_direct_booking_insert.sql"));
     await psql(checks);
 
