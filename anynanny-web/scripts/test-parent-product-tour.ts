@@ -58,7 +58,7 @@ const searchPage = read("app/parent/search/page.tsx");
 const bottomNav = read("components/bottom-nav.tsx");
 const personal = read("components/parent/parent-personal-area.tsx");
 const sitterPersonal = read("components/sitter/sitter-personal-area.tsx");
-const broadcast = read("app/parent/broadcast/page.tsx");
+const broadcast = read("app/parent/broadcast/anynanny-now-setup-screen.tsx");
 const persistence = read("lib/product-tour/persistence.ts");
 const eligibility = read("lib/product-tour/eligibility.ts");
 const inboxUi = read("components/chat/booking-chat-inbox.tsx");
@@ -127,7 +127,7 @@ assert.equal(PARENT_TOUR_COPY.inviteTitle, "בואו להכיר את AnyNanny!")
 assert.equal(PARENT_TOUR_INVITE_IMAGE_SRC, "https://www.anynanny.org/images/onboarding/welcome-anynanny-tour.png");
 assert.equal(
   PARENT_TOUR_COPY.inviteBody,
-  "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, AnyNanny NOW!, הודעות, אזור אישי ועוד."
+  "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, הודעות, אזור אישי ועוד."
 );
 
 // 2. כן, תראו לי starts the tour
@@ -257,17 +257,17 @@ assert.match(searchFilters, /data-tour="verified-only"/);
 assert.match(searchFilters, /PARENT_SEARCH_VERIFIED_ONLY_LABEL/);
 assert.match(engine, /preserveTargetState/);
 
-// 9. AnyNanny NOW navigation works without sending a real request
-const nowStep = PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now");
-const nowExplain = PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now-explain");
-assert.equal(nowStep?.advanceMode, "click-target");
-assert.equal(nowExplain?.advanceMode, "next-button");
-assert.match(bottomNav, /data-tour="anynanny-now"/);
-assert.match(bottomNav, /href="\/parent\/broadcast"/);
+// 9. AnyNanny NOW is not a tour step and the live route does not start a broadcast
+assert.equal(PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now"), undefined);
+assert.equal(PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now-explain"), undefined);
+assert.doesNotMatch(provider, /onNow|PARENT_TOUR_NOW_PATH/);
+assert.doesNotMatch(bottomNav, /data-tour="anynanny-now"|href="\/parent\/broadcast"/);
+assert.match(bottomNav, /aria-label="בית"/);
+assert.match(read("app/parent/broadcast/page.tsx"), /redirect\("\/parent\/dashboard"\)/);
+assert.doesNotMatch(read("app/parent/broadcast/page.tsx"), /handleStartBroadcast|from\("broadcast_alerts"\)/);
 assert.match(broadcast, /data-tour="anynanny-now-explain"/);
-assert.doesNotMatch(engine, /broadcast_alerts|handleStartBroadcast/);
-assert.doesNotMatch(provider, /broadcast_alerts|handleStartBroadcast/);
 assert.match(broadcast, /handleStartBroadcast/);
+assert.doesNotMatch(engine, /broadcast_alerts|handleStartBroadcast/);
 
 // 10. Messages nav still targets the real Messages item and opens the short sequence
 const messagesStep = PARENT_TOUR_STEPS.find((step) => step.id === "messages");
@@ -492,8 +492,6 @@ assert.equal(PARENT_TOUR_STEPS.map((step) => step.id).join(","), [
   "parent-search",
   "parent-search-filters",
   "verified-only",
-  "anynanny-now",
-  "anynanny-now-explain",
   "messages",
   "messages-chat",
   "messages-whatsapp",

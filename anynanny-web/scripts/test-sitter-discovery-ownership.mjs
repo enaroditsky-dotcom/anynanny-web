@@ -13,7 +13,8 @@ const CROSS_USER_FILES = [
   "lib/sitter/parent-sitter-search.ts",
   "lib/sitter/fetch-parent-sitter-profile.ts",
   "app/parent/dashboard/page.tsx",
-  "app/parent/search/broadcast-radar/page.tsx"
+  "app/parent/search/broadcast-radar/page.tsx",
+  "app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx"
 ];
 
 const tableSelect = /\.from\(\s*(?:SITTER_PROFILES_TABLE|"sitter_profiles")\s*\)/;

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { SitterBroadcastAlertModal } from "@/components/sitter/SitterBroadcastAlertModal";
+import { anynannyNowUserFacingEnabled } from "@/lib/broadcast/now-user-facing";
 
 const SetPausedContext = createContext<(paused: boolean) => void>(() => {});
 
@@ -54,7 +55,7 @@ function SitterBroadcastAlertMount({ paused }: { paused: boolean }) {
   const { isLoading, signedIn, user } = useAuth();
   const sitterId = signedIn && user?.id ? user.id : null;
 
-  if (isLoading || !sitterId) {
+  if (!anynannyNowUserFacingEnabled() || isLoading || !sitterId) {
     return null;
   }
 

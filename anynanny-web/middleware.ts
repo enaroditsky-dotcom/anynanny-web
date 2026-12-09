@@ -7,6 +7,7 @@ import {
   classifySiteRequest,
   resolvePublicSiteHost
 } from "@/lib/hosts/site-classifier";
+import { anynannyNowUserFacingEnabled } from "@/lib/broadcast/now-user-facing";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -62,6 +63,20 @@ export async function middleware(req: NextRequest) {
   if (isInteractiveDemoPath(pathname)) {
     logMiddleware("next-interactive-demo", pathname);
     return continueRequest(req, pathname);
+  }
+
+  if (
+    !anynannyNowUserFacingEnabled() &&
+    (pathname === "/parent/broadcast" ||
+      pathname.startsWith("/parent/broadcast/") ||
+      pathname === "/parent/search/broadcast-radar" ||
+      pathname.startsWith("/parent/search/broadcast-radar/"))
+  ) {
+    logMiddleware("redirect-now-deactivated", pathname);
+    const dest = req.nextUrl.clone();
+    dest.pathname = "/parent/dashboard";
+    dest.search = "";
+    return NextResponse.redirect(dest);
   }
 
   // Anonymous questionnaire. Do not refresh or read an authenticated session.

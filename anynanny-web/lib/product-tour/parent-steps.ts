@@ -2,7 +2,6 @@ import {
   PARENT_TOUR_COPY,
   PARENT_TOUR_DASHBOARD_PATH,
   PARENT_TOUR_MESSAGES_PATH,
-  PARENT_TOUR_NOW_PATH,
   PARENT_TOUR_PROFILE_PATH,
   PARENT_TOUR_SEARCH_PATH,
   PARENT_TOUR_SELECTORS
@@ -52,26 +51,6 @@ export const PARENT_TOUR_STEPS: readonly ProductTourStep[] = [
     advanceMode: "click-target",
     placement: "top",
     preserveTargetState: true
-  },
-  {
-    id: "anynanny-now",
-    route: "/parent",
-    targetSelector: PARENT_TOUR_SELECTORS.anynannyNow,
-    title: "צריכים בייביסיטר ממש עכשיו?",
-    description:
-      "זה AnyNanny NOW! — הדרך המהירה לשלוח בקשה מיידית לבייביסיטריות רלוונטיות באזור שלכם.",
-    advanceMode: "click-target",
-    placement: "top"
-  },
-  {
-    id: "anynanny-now-explain",
-    route: PARENT_TOUR_NOW_PATH,
-    targetSelector: PARENT_TOUR_SELECTORS.anynannyNowExplain,
-    title: "AnyNanny NOW!",
-    description:
-      "בחרו את האזור ולחצו על חיפוש מעכשיו לעכשיו. הבקשה תישלח מיד לבייביסיטריות הרלוונטיות באזור.",
-    advanceMode: "next-button",
-    placement: "bottom"
   },
   {
     id: "messages",

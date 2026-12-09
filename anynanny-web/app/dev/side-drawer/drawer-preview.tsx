@@ -14,7 +14,7 @@ const PREVIEW_NEXT_PATH = "/dev/side-drawer/next";
 
 const PARAGRAPHS = [
   "זהו מסך פיתוח לבדיקת המגירה. אין כאן חשבון, הזמנות או מידע אישי.",
-  "התפריט נמצא בקצה הימני של הכותרת, והלוגו במרכז הוא כפתור הבית. אין כאן התחברות מדומה.",
+  "התפריט נמצא בקצה הימני של הכותרת, והלוגו במרכז הוא מיתוג בלבד. כפתור הבית נמצא במרכז הניווט התחתון. אין כאן התחברות מדומה.",
   "התוכן ארוך בכוונה כדי לבדוק גלילה בתוך אזור הגלילה של המעטפת.",
   "כשהמגירה סגורה, הגלילה נשארת באזור הזה והלוח הראשי נשאר במקומו.",
   "פתיחה מהכפתור שבכותרת מציגה את המגירה מעל העמוד, מהקצה הימני, בלי להזיז את הלוח.",
@@ -118,12 +118,16 @@ export function DrawerPreview() {
         menuButtonRef={drawer.menuButtonRef}
         navigationRole={menuRole}
         navigationPath={menuPath}
-        onHomePress={() => {
-          setMenuPath(PREVIEW_PATH);
-          scrollRef.current?.scrollTo({ top: 0 });
-        }}
         scrollClassName="px-3 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]"
-        footer={<PreviewBottomNav role={menuRole} />}
+        footer={
+          <PreviewBottomNav
+            role={menuRole}
+            onHomePress={() => {
+              setMenuPath(PREVIEW_PATH);
+              scrollRef.current?.scrollTo({ top: 0 });
+            }}
+          />
+        }
       >
         <div className="mx-auto w-full max-w-sm space-y-3" dir="rtl">
           <div className="sticky top-0 z-20 flex gap-2 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur-sm">

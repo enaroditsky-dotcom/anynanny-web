@@ -95,7 +95,7 @@ assert.match(profilePage, /profile\.identity_verified/);
 assert.match(profilePage, /VERIFIED_IDENTITY_LABEL/);
 assert.match(profilePage, /VerifiedUserBadge/);
 
-const radar = read("app/parent/search/broadcast-radar/page.tsx");
+const radar = read("app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx");
 assert.match(radar, /identityVerified: sitterProfile\.identity_verified === true/);
 assert.match(radar, /sitter\.identityVerified/);
 assert.match(radar, /VerifiedUserBadge/);

@@ -353,8 +353,6 @@ assert.equal(
     "parent-search",
     "parent-search-filters",
     "verified-only",
-    "anynanny-now",
-    "anynanny-now-explain",
     "messages",
     "messages-chat",
     "messages-whatsapp",
@@ -366,7 +364,7 @@ assert.equal(
 );
 assert.equal(
   PARENT_TOUR_COPY.inviteBody,
-  "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, AnyNanny NOW!, הודעות, אזור אישי ועוד."
+  "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, הודעות, אזור אישי ועוד."
 );
 assert.match(parentLayout, /<ParentTourProvider>/);
 assert.doesNotMatch(parentLayout, /SitterTourProvider/);
@@ -492,7 +490,8 @@ assert.match(dashboard, /data-tour="sitter-home"/);
 assert.doesNotMatch(bottomNav, /tour: "sitter-personal-area"/);
 assert.doesNotMatch(bottomNav, /tour: "sitter-settings"/);
 assert.match(bottomNav, /tour: "sitter-messages"/);
-assert.match(bottomNav, /data-tour="sitter-surprises"/);
+assert.doesNotMatch(bottomNav, /data-tour="sitter-surprises"/);
+assert.match(bottomNav, /aria-label="בית"/);
 const parentNavBlock = bottomNav.slice(
   bottomNav.indexOf("const parentSideItems"),
   bottomNav.indexOf("const sitterItems")

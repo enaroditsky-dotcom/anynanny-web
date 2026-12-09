@@ -352,7 +352,7 @@ assert.doesNotMatch(searchUi, /מרחק מקסימלי/);
 assert.doesNotMatch(searchUi, /טווח חיפוש/);
 assert.doesNotMatch(searchUi, /בדיקת מיקום/);
 
-const broadcastPage = read("app/parent/broadcast/page.tsx");
+const broadcastPage = read("app/parent/broadcast/anynanny-now-setup-screen.tsx");
 assert.doesNotMatch(broadcastPage, /ProximityRadiusControl/);
 assert.doesNotMatch(broadcastPage, /NEARBY_BROADCAST_CITY/);
 assert.doesNotMatch(broadcastPage, /saveBroadcastAlertGeo/);
