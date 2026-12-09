@@ -176,7 +176,7 @@ assert.match(migration, /grant update \(only_verified_parents\)/);
 assert.match(migration, /grant select \(only_verified_parents\)/);
 assert.doesNotMatch(migration, /update public\.profiles\s+set\s+identity_verification_status/i);
 
-const parentPage = read("app/parent/broadcast/page.tsx");
+const parentPage = read("app/parent/broadcast/anynanny-now-setup-screen.tsx");
 assert.match(parentPage, /למצוא בייביסיטר/);
 assert.match(parentPage, /מעכשיו לעכשיו\?/);
 assert.match(parentPage, /זה קל!/);
@@ -317,7 +317,7 @@ assert.equal(
   false
 );
 
-const radar = read("app/parent/search/broadcast-radar/page.tsx");
+const radar = read("app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx");
 const notice = read("components/parent/unverified-parent-now-notice.tsx");
 const statusAt = radar.indexOf("השידור המיידי הופעל");
 const noticeAt = radar.indexOf("<UnverifiedParentNowNotice");
@@ -325,7 +325,7 @@ const responsesAt = radar.indexOf("מטפלות פנויות שהגיבו");
 assert.ok(statusAt >= 0 && noticeAt > statusAt && responsesAt > noticeAt);
 assert.match(radar, /identity_verification_status/);
 assert.match(radar, /shouldShowUnverifiedParentNowNotice/);
-assert.doesNotMatch(read("app/parent/broadcast/page.tsx"), /UnverifiedParentNowNotice/);
+assert.doesNotMatch(read("app/parent/broadcast/anynanny-now-setup-screen.tsx"), /UnverifiedParentNowNotice/);
 assert.match(notice, /UNVERIFIED_PARENT_NOW_NOTICE_HEADING/);
 assert.match(notice, /text-\[#00A86B\]/);
 assert.match(notice, /bg-\[#FF8A8A\]/);

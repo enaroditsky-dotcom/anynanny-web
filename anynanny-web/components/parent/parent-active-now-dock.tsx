@@ -15,6 +15,7 @@ import {
   subscribeBroadcastMinimized
 } from "@/lib/broadcast/broadcast-minimize-preference";
 import { requestBroadcastStatusChange } from "@/lib/broadcast/broadcast-status-change";
+import { anynannyNowUserFacingEnabled } from "@/lib/broadcast/now-user-facing";
 import {
   broadcastRadarHref,
   countBroadcastResponses,
@@ -40,7 +41,7 @@ function seedFromSnapshot(): ParentActiveBroadcast | null {
  * Visibility: active broadcast row exists and parent is not on radar/start.
  * Minimize must never write broadcast business state.
  */
-export function ParentActiveNowDock({ pathname }: { pathname: string }) {
+function ParentActiveNowDockLive({ pathname }: { pathname: string }) {
   const router = useRouter();
   const { user, isLoading } = useAuth();
   const parentId = user?.id ?? null;
@@ -316,4 +317,10 @@ export function ParentActiveNowDock({ pathname }: { pathname: string }) {
     />,
     document.body
   );
+}
+
+/** Live Now chrome stays in this file. It is not mounted while the feature is off. */
+export function ParentActiveNowDock({ pathname }: { pathname: string }) {
+  if (!anynannyNowUserFacingEnabled()) return null;
+  return <ParentActiveNowDockLive pathname={pathname} />;
 }

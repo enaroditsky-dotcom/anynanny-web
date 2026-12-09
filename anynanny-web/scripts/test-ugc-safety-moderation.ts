@@ -133,7 +133,7 @@ const approve = read("lib/bookings/sitter-pending-bookings.ts");
 assert.match(approve, /assertMarketplacePairAllowed/);
 assert.match(approve, /status === "approved"/);
 
-const broadcastParent = read("app/parent/broadcast/page.tsx");
+const broadcastParent = read("app/parent/broadcast/anynanny-now-setup-screen.tsx");
 assert.match(broadcastParent, /fetchIsAccountSuspended/);
 
 const broadcastSitter = read("components/sitter/SitterBroadcastAlertModal.tsx");

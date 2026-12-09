@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Calendar, CalendarRange, ClipboardList, History, MessageCircle, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { Calendar, CalendarRange, ClipboardList, History, MessageCircle, Wallet, type LucideIcon } from "lucide-react";
 
 type PreviewRole = "parent" | "sitter";
 
@@ -47,57 +47,35 @@ function PreviewSlot({ item }: { item: Slot }) {
   );
 }
 
-function PreviewNow() {
+function PreviewHome({ onHomePress }: { onHomePress?: () => void }) {
   return (
     <button
       type="button"
-      data-preview-nav="now"
-      aria-label="AnyNanny Now"
+      data-preview-nav="home"
+      aria-label="בית"
       className="group relative z-10 -mt-7 flex w-full flex-col items-center justify-end gap-1 outline-none"
-      onClick={stop}
-    >
-      <span className="relative flex h-[3.85rem] w-[3.85rem] items-center justify-center rounded-full bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_10px_24px_-4px_rgba(16,185,129,0.55),0_4px_10px_-2px_rgba(5,150,105,0.45)] ring-[3px] ring-white">
-        <span className="pointer-events-none absolute inset-[3px] rounded-full bg-gradient-to-b from-white/25 to-transparent" aria-hidden />
-        <span className="relative flex flex-col items-center justify-center leading-none">
-          <Zap className="mb-0.5 h-3.5 w-3.5 fill-white text-white drop-shadow-sm" aria-hidden />
-          <span className="text-[13px] font-black tracking-wide" dir="ltr">
-            AN
-          </span>
-        </span>
-      </span>
-      <span className="max-w-[5.5rem] text-center text-[11px] font-bold leading-tight text-navy-header/80">
-        AnyNanny Now
-      </span>
-    </button>
-  );
-}
-
-function PreviewGifts() {
-  return (
-    <button
-      type="button"
-      data-preview-nav="gifts"
-      aria-label="הפתעות"
-      className="group relative z-10 -mt-7 flex w-full flex-col items-center justify-end gap-1 outline-none"
-      onClick={stop}
+      onClick={(event) => {
+        stop(event);
+        onHomePress?.();
+      }}
     >
       <Image
-        src="/sitter-surprises-button.png"
+        src="/home-button.png"
         alt=""
-        width={1282}
-        height={1227}
+        width={1254}
+        height={1254}
         sizes="72px"
         className="h-[72px] w-[72px] object-contain"
       />
       <span className="max-w-[5.5rem] text-center text-[11px] font-bold leading-tight text-navy-header/80">
-        הפתעות
+        בית
       </span>
     </button>
   );
 }
 
 /** Visual copy of the five-slot bar. Buttons do not navigate. */
-export function PreviewBottomNav({ role }: { role: PreviewRole }) {
+export function PreviewBottomNav({ role, onHomePress }: { role: PreviewRole; onHomePress?: () => void }) {
   const sides = role === "sitter" ? SITTER_SIDES : PARENT_SIDES;
   const [leftA, leftB, rightA, rightB] = sides;
 
@@ -106,7 +84,7 @@ export function PreviewBottomNav({ role }: { role: PreviewRole }) {
       <div className="mx-auto grid w-full max-w-md grid-cols-5 items-end gap-0.5" dir="ltr">
         <PreviewSlot item={leftA} />
         <PreviewSlot item={leftB} />
-        {role === "sitter" ? <PreviewGifts /> : <PreviewNow />}
+        <PreviewHome onHomePress={onHomePress} />
         <PreviewSlot item={rightA} />
         <PreviewSlot item={rightB} />
       </div>

@@ -488,7 +488,7 @@ function QuestionnaireStepFields({
           value={draft.street}
           onChange={(street) => updateDraft({ street })}
           autoComplete="address-line1"
-          hint="לא חובה. בהזמנה רגילה הרחוב מוצג רק לבייביסיטר ששויכה להזמנה, ורק אחרי אישור. ב-AnyNanny NOW הרחוב, מספר הבית והעיר עשויים להופיע לבייביסיטר מועמדת באזור לפני קבלה."
+          hint="לא חובה. בהזמנה רגילה הרחוב מוצג רק לבייביסיטר ששויכה להזמנה, ורק אחרי אישור."
         />
         <OnboardingTextInput
           id={fieldId("parent-house-number")}

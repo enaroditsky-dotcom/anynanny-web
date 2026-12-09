@@ -105,7 +105,7 @@ const parentProfile = read("app/parent/sitter/[sitterId]/page.tsx");
 assert.match(parentProfile, /publicSitterDisplayName/);
 assert.doesNotMatch(parentProfile, /formatSitterDisplayName/);
 
-const radar = read("app/parent/search/broadcast-radar/page.tsx");
+const radar = read("app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx");
 assert.match(radar, /publicSitterDisplayName\(sitterProfile\)/);
 assert.doesNotMatch(
   radar.slice(radar.indexOf("const addSitterToResponders")),

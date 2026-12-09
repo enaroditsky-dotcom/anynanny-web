@@ -119,11 +119,9 @@ export function ParentTourDeclinedModal({ onConfirm }: { onConfirm: () => void }
 }
 
 export function ParentTourCompletionModal({
-  onSearch,
-  onNow
+  onSearch
 }: {
   onSearch: () => void;
-  onNow: () => void;
 }) {
   const titleId = useId();
 
@@ -144,9 +142,6 @@ export function ParentTourCompletionModal({
       <div className="mt-5 space-y-2">
         <button type="button" className={PARENT_TOUR_PRIMARY_WIDE_BUTTON_CLASS} onClick={onSearch} autoFocus>
           {PARENT_TOUR_COPY.completionPrimary}
-        </button>
-        <button type="button" className={PARENT_TOUR_SECONDARY_BUTTON_CLASS} onClick={onNow}>
-          {PARENT_TOUR_COPY.completionSecondary}
         </button>
       </div>
     </TourModalShell>

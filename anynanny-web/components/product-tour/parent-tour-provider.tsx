@@ -19,7 +19,6 @@ import {
 import { ProductTourEngine } from "@/components/product-tour/product-tour-engine";
 import {
   PARENT_TOUR_DASHBOARD_PATH,
-  PARENT_TOUR_NOW_PATH,
   PARENT_TOUR_SEARCH_PATH,
   PARENT_TOUR_SETTINGS_PATH
 } from "@/lib/product-tour/constants";
@@ -278,7 +277,6 @@ export function ParentTourProvider({ children }: { children: ReactNode }) {
       {phase === "complete" ? (
         <ParentTourCompletionModal
           onSearch={() => closeCompletion(PARENT_TOUR_SEARCH_PATH)}
-          onNow={() => closeCompletion(PARENT_TOUR_NOW_PATH)}
         />
       ) : null}
     </ParentTourContext.Provider>

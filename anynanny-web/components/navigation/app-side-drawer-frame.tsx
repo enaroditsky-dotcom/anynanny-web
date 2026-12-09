@@ -28,7 +28,6 @@ export type AppSideDrawerFrameProps = {
   menuButtonRef: Ref<HTMLButtonElement>;
   navigationRole?: "parent" | "sitter";
   navigationPath?: string;
-  onHomePress?: () => void;
   scrollClassName?: string;
   belowHeader?: ReactNode;
   footer?: ReactNode;
@@ -54,7 +53,6 @@ export function AppSideDrawerFrame({
   menuButtonRef,
   navigationRole,
   navigationPath,
-  onHomePress,
   scrollClassName,
   belowHeader,
   footer,
@@ -91,7 +89,6 @@ export function AppSideDrawerFrame({
           menuExpanded={drawerActive}
           onOpenMenu={onOpenMenu}
           menuButtonRef={menuButtonRef}
-          onHomePress={onHomePress}
         />
       </div>
       <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-[#FDFBF6]">

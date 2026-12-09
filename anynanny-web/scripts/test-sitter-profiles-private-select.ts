@@ -23,6 +23,7 @@ const CROSS_USER_APP_FILES = [
   "lib/sitter/parent-sitter-search.ts",
   "app/parent/dashboard/page.tsx",
   "app/parent/search/broadcast-radar/page.tsx",
+  "app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx",
   "components/parent/book-shift-modal.tsx",
   "lib/chat/booking-messages.ts",
   "lib/bookings/todays-linked-booking.ts",
@@ -218,7 +219,7 @@ for (const relativePath of CROSS_USER_APP_FILES) {
 assert.match(read("lib/sitter/fetch-parent-sitter-profile.ts"), /get_sitter_profile_public/);
 assert.match(read("lib/sitter/parent-sitter-search.ts"), /list_public_sitters_search/);
 assert.match(read("app/parent/dashboard/page.tsx"), /listPublicSittersForDashboard/);
-assert.match(read("app/parent/search/broadcast-radar/page.tsx"), /fetchPublicSitterProfileViaRpc/);
+assert.match(read("app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx"), /fetchPublicSitterProfileViaRpc/);
 assert.match(read("components/parent/book-shift-modal.tsx"), /fetchPublicSitterProfileViaRpc/);
 assert.match(read("lib/chat/booking-messages.ts"), /fetchPublicSitterProfileViaRpc/);
 assert.match(read("lib/bookings/todays-linked-booking.ts"), /fetchPublicSitterProfileViaRpc/);
@@ -245,7 +246,7 @@ assert.match(searchFn, /sitter_window_is_available/);
 // 11–12. Direct booking and NOW write paths still set booking_source.
 const createBooking = read("lib/bookings/create-booking.ts");
 const bookShift = read("components/parent/book-shift-modal.tsx");
-const radar = read("app/parent/search/broadcast-radar/page.tsx");
+const radar = read("app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx");
 assert.match(createBooking, /bookingSource/);
 assert.match(bookShift, /bookingSource:\s*"direct"/);
 assert.match(radar, /bookingSource:\s*"broadcast_now"/);
