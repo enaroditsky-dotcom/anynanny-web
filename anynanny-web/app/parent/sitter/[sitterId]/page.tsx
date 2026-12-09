@@ -32,6 +32,7 @@ import {
 import { broadcastRadarHref } from "@/lib/broadcast/parent-active-broadcast";
 import { requestedShiftFromSearchParams } from "@/lib/bookings/requested-shift";
 import { preferredReceivingMethodLabel } from "@/lib/wallet/sitter-payout-methods";
+import { fetchPendingBookingForParentSitter } from "@/lib/bookings/todays-linked-booking";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isDirectBookingBlockedForUnverifiedParent } from "@/lib/trust/parent-booking-verified-gate";
 import type { InquiryStatus } from "@/lib/inquiries/messages";
@@ -41,7 +42,7 @@ export default function ParentSitterProfileView() {
   const params = useParams();
   const searchParams = useSearchParams();
   const sitterId = typeof params?.sitterId === "string" ? params.sitterId : "";
-  const { isLoading, signedIn, effectiveRole, authRetryExhausted, retryAuthentication } = useAuth();
+  const { isLoading, signedIn, effectiveRole, user, authRetryExhausted, retryAuthentication } = useAuth();
 
   const [profile, setProfile] = useState<SitterProfilePublic | null>(null);
   const [reviews, setReviews] = useState<PublicSitterReview[]>([]);
@@ -51,6 +52,7 @@ export default function ParentSitterProfileView() {
   const [verifiedParentBlockOpen, setVerifiedParentBlockOpen] = useState(false);
   const [bookingGateBusy, setBookingGateBusy] = useState(false);
   const [inquiryStatus, setInquiryStatus] = useState<InquiryStatus | null>(null);
+  const [hasPendingBooking, setHasPendingBooking] = useState(false);
   const [grantedPhone, setGrantedPhone] = useState<string | null>(null);
   const [inquiryReload, setInquiryReload] = useState(0);
   const fromBroadcast = searchParams.get("from") === "broadcast";
@@ -156,13 +158,20 @@ export default function ParentSitterProfileView() {
           ? status
           : null
       );
+      const supabase = getSupabaseBrowserClient();
+      const pending =
+        user?.id && supabase
+          ? await fetchPendingBookingForParentSitter(supabase, user.id, sitterId)
+          : null;
+      if (cancelled) return;
+      setHasPendingBooking(Boolean(pending));
       setGrantedPhone(typeof phoneJson.phone === "string" && phoneJson.phone.trim() ? phoneJson.phone : null);
     }
     void loadInquiryAccess();
     return () => {
       cancelled = true;
     };
-  }, [sitterId, signedIn, effectiveRole, inquiryReload]);
+  }, [sitterId, signedIn, effectiveRole, inquiryReload, user?.id]);
 
   const displayName =
     publicSitterDisplayName(profile) || profile?.nanny_serial || "בייביסיטר";
@@ -272,6 +281,7 @@ export default function ParentSitterProfileView() {
           paymentHeading={paymentHeading}
           bookingBusy={bookingGateBusy}
           inquiryStatus={inquiryStatus}
+          hasPendingBooking={hasPendingBooking}
           onSubmitInquiry={async (body) => {
             const response = await fetch("/api/parent/inquiries", {
               method: "POST",
@@ -283,8 +293,9 @@ export default function ParentSitterProfileView() {
             if (!response.ok) {
               return { ok: false, message: data.error || "לא ניתן לשלוח את הפנייה." };
             }
+            setInquiryStatus("open");
             setInquiryReload((value) => value + 1);
-            return { ok: true, message: "הפנייה נשלחה." };
+            return { ok: true, message: "" };
           }}
           onBook={() => void openBookingOrVerifiedParentBlock()}
         />

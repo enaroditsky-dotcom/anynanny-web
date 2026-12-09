@@ -20,6 +20,7 @@ import {
   transportBadgeLabel
 } from "@/lib/sitter/public-search-card";
 import { VerifiedUserBadge, VERIFIED_IDENTITY_LABEL } from "@/components/identity/verified-user-badge";
+import type { SitterPhoneLockContext } from "@/lib/sitter/phone-lock-guidance";
 
 export function parentSitterProfilePath(sitterId: string, query?: string): string {
   const id = sitterId.trim();
@@ -133,11 +134,13 @@ function SearchCardBio({ bio }: { bio: string | null }) {
 export function PublicSitterSearchCardLink({
   sitter,
   query,
-  grantedPhone = null
+  grantedPhone = null,
+  phoneContext
 }: {
   sitter: PublicSitterSearchCard;
   query?: string;
   grantedPhone?: string | null;
+  phoneContext?: SitterPhoneLockContext;
 }) {
   const title = resolveSitterCardTitle(sitter);
   const rateLabel = formatParentFacingPriceLabel({
@@ -171,7 +174,7 @@ export function PublicSitterSearchCardLink({
         <GrantedSitterPhone phone={grantedPhone} />
       </div>
     ) : (
-      <MaskedSitterPhone variant="search" maskedPhone={sitter.masked_phone ?? null} />
+      <MaskedSitterPhone variant="search" maskedPhone={sitter.masked_phone ?? null} phoneContext={phoneContext} />
     );
 
   return (
