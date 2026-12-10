@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { AuthRetryStatus, useOnlineRetryNonce } from "@/lib/auth/use-online-retry-nonce";
+import { protectedScreenGate, resolveValidAuthUser } from "@/lib/auth/valid-session";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Trash2, User, Wallet } from "lucide-react";
 import { IsraelCitiesMultiSelect } from "@/components/geo/israel-cities-multi-select";
 import { ParentFavoriteSittersSection } from "@/components/parent/parent-favorite-sitters-section";
-import { WelcomeReplayCard } from "@/components/welcome/welcome-replay-card";
 import { IdentityPersonalSection } from "@/components/identity/identity-personal-section";
 import { IdentityVerifiedBadgeLive } from "@/components/identity/verified-user-badge";
+import { ParentMedicalCollectionNotice } from "@/components/parent/parent-medical-collection-notice";
 import {
   OnboardingChips,
   OnboardingSelect,
@@ -154,6 +156,7 @@ export function ParentPersonalArea() {
   const [draftAutoSuggest, setDraftAutoSuggest] = useState<boolean | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [authPhone, setAuthPhone] = useState("");
+  const authRetry = useOnlineRetryNonce();
 
   const load = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
@@ -166,14 +169,18 @@ export function ParentPersonalArea() {
     setLoading(true);
     setError(null);
 
-    const {
-      data: { user }
-    } = await supabase.auth.getUser();
-
-    if (!user) {
+    const gate = protectedScreenGate(await resolveValidAuthUser(supabase));
+    if (gate.status === "unavailable") {
+      setLoading(true);
+      authRetry.noteUnavailable();
+      return;
+    }
+    authRetry.noteSettled();
+    if (gate.status === "signed_out") {
       router.replace("/auth/login?next=/parent/profile");
       return;
     }
+    const user = gate.user;
 
     let profileRow: unknown = null;
     let lastError: string | null = null;
@@ -207,7 +214,7 @@ export function ParentPersonalArea() {
     setPublicId(displayId);
     setForm(parsed);
     setLoading(false);
-  }, [router]);
+  }, [authRetry.nonce, authRetry.noteSettled, authRetry.noteUnavailable, router]);
 
   useEffect(() => {
     void load();
@@ -462,8 +469,8 @@ export function ParentPersonalArea() {
         children_count: draftChildren.length || null
       };
     } else if (editKey === "household") {
-      if (draftHasMedical === true && !draftMedicalDetails.trim()) {
-        setModalError("יש למלא פרטים שחשוב לדעת.");
+      if (draftHasMedical == null) {
+        setModalError("יש לבחור האם יש מידע רפואי או צורך מיוחד שחשוב לדעת.");
         return;
       }
       next = {
@@ -533,8 +540,14 @@ export function ParentPersonalArea() {
   if (loading || !form) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-16 text-slate-500">
-        <Loader2 className="h-5 w-5 animate-spin" />
-        <p className="text-sm">טוען את האזור האישי…</p>
+        {authRetry.exhausted ? (
+          <AuthRetryStatus exhausted onRetry={authRetry.retryNow} pending="טוען את האזור האישי…" />
+        ) : (
+          <>
+            <Loader2 className="h-5 w-5 animate-spin" />
+            <p className="text-sm">טוען את האזור האישי…</p>
+          </>
+        )}
       </div>
     );
   }
@@ -660,8 +673,6 @@ export function ParentPersonalArea() {
 
       <ParentFavoriteSittersSection />
 
-      <WelcomeReplayCard role="parent" />
-
       {error ? (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>
       ) : null}
@@ -767,7 +778,7 @@ export function ParentPersonalArea() {
       <PersonalAreaSection
         title="מידע חשוב למשמרת"
         accent="emerald"
-        description="מידע פרטי לחשבון שלך בלבד. לא מוצג בפרופיל הציבורי ולא בחיפוש בייביסיטרים."
+        description="מידע פרטי לחשבון שלך בלבד. לא מוצג בפרופיל הציבורי, בחיפוש או בתצוגה המקדימה של הזמנה, ולא נשלח אוטומטית לבייביסיטר. אפשר לשתף אותו בצ'אט של הזמנה, ואז הוא גלוי למשתתפי אותה הזמנה."
         summary={householdSummary}
         action={<PersonalChangeLink onClick={() => openEdit("household")} label="עריכה" />}
       >
@@ -1102,11 +1113,16 @@ export function ParentPersonalArea() {
               </PersonalField>
             ) : null}
             <OnboardingYesNo
-              legend="יש מידע רפואי או צורך מיוחד שחשוב לדעת?"
+              legend="יש מידע רפואי או צורך מיוחד שחשוב לשמור בחשבון?"
               name="parent-has-medical"
+              required
               value={draftHasMedical}
-              onChange={setDraftHasMedical}
+              onChange={(hasMedical) => {
+                setDraftHasMedical(hasMedical);
+                if (!hasMedical) setDraftMedicalDetails("");
+              }}
             />
+            <ParentMedicalCollectionNotice />
             {draftHasMedical === true ? (
               <PersonalField label="פרטים שחשוב לדעת">
                 <textarea
@@ -1114,7 +1130,11 @@ export function ParentPersonalArea() {
                   value={draftMedicalDetails}
                   onChange={(e) => setDraftMedicalDetails(e.target.value)}
                   maxLength={1000}
+                  aria-describedby="parent-medical-details-hint"
                 />
+                <p id="parent-medical-details-hint" className="mt-1 text-xs leading-relaxed text-slate-500">
+                  לא חובה. הפירוט נשמר בחשבון שלך בלבד, לא נשלח אוטומטית לבייביסיטר, ואינו מוצג בחיפוש או בתצוגה המקדימה.
+                </p>
               </PersonalField>
             ) : null}
           </div>

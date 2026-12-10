@@ -4,20 +4,27 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, Suspense } from "react";
 import { Search } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { AuthRetryStatus } from "@/lib/auth/use-online-retry-nonce";
 import { MainLayout } from "@components/layout/MainLayout";
 import { ParentSearchFiltersBar } from "@/components/parent/parent-search-filters";
 import {
+  defaultParentSearchFilters,
   normalizeParentSearchFilters,
   parentSearchResultsPath,
   parseFiltersFromSearchParams,
   type ParentSearchFilters
 } from "@/lib/sitter/parent-search-filters";
 import {
+  clearParentSearchMemory,
+  parentSearchFiltersEqual,
+  readParentSearchMemory,
+  writeParentSearchMemory
+} from "@/lib/sitter/parent-search-memory";
+import {
   validateParentSearchCriteria,
   type ParentSearchMandatoryField
 } from "@/lib/sitter/parent-search-validation";
 import { LongPrimaryCtaContent } from "@/components/ui/long-primary-cta";
-import { RequiredFieldMark } from "@/components/ui/required-field-mark";
 import {
   LONG_PRIMARY_CTA_CLASS,
   LONG_PRIMARY_CTA_ICON_CLASS,
@@ -27,7 +34,7 @@ import {
 function ParentSearchContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isLoading, signedIn, effectiveRole, user } = useAuth();
+  const { isLoading, signedIn, effectiveRole, user, authRetryExhausted, retryAuthentication } = useAuth();
   const searchQuery = searchParams.toString();
   const [draftFilters, setDraftFilters] = useState<ParentSearchFilters>(() =>
     parseFiltersFromSearchParams(searchParams)
@@ -37,8 +44,15 @@ function ParentSearchContent() {
   const [invalidFields, setInvalidFields] = useState<ParentSearchMandatoryField[]>([]);
 
   useEffect(() => {
-    setDraftFilters(parseFiltersFromSearchParams(new URLSearchParams(searchQuery)));
-  }, [searchQuery]);
+    if (isLoading || !signedIn || effectiveRole !== "parent" || !user?.id) return;
+    const fromUrl = parseFiltersFromSearchParams(new URLSearchParams(searchQuery));
+    if (searchQuery && !parentSearchFiltersEqual(fromUrl, defaultParentSearchFilters())) {
+      setDraftFilters(fromUrl);
+      writeParentSearchMemory(user.id, fromUrl);
+      return;
+    }
+    setDraftFilters(readParentSearchMemory(user.id) ?? defaultParentSearchFilters());
+  }, [effectiveRole, isLoading, searchQuery, signedIn, user?.id]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -64,22 +78,35 @@ function ParentSearchContent() {
 
     setSearchError(null);
     setInvalidFields([]);
+    if (user?.id) writeParentSearchMemory(user.id, filters);
     setNavigating(true);
     router.push(parentSearchResultsPath(filters));
-  }, [draftFilters, router]);
+  }, [draftFilters, router, user?.id]);
+
+  const handleClear = useCallback(() => {
+    const empty = defaultParentSearchFilters();
+    setDraftFilters(empty);
+    setSearchError(null);
+    setInvalidFields([]);
+    setNavigating(false);
+    if (user?.id) clearParentSearchMemory(user.id);
+    if (searchQuery) router.replace("/parent/search");
+  }, [router, searchQuery, user?.id]);
 
   const authSettled = !isLoading;
   const showContent = authSettled && signedIn && effectiveRole === "parent";
   const showWait = !authSettled || (signedIn && effectiveRole === null);
   const redirectingToLogin = authSettled && !signedIn;
 
-  const parentPublicId = (user as any)?.parent_public_id || (user as any)?.user_metadata?.parent_public_id;
-
   return (
-    <MainLayout showBrandHeader={false}>
-      <div className="mx-auto w-full max-w-md overflow-x-hidden bg-[#FDFBF6] pb-8" dir="rtl">
+    <MainLayout showBrandHeader={false} surfaceClassName="parent-search-surface">
+      <div className="w-full" dir="rtl">
         {showWait ? (
-          <p className="text-right text-sm text-slate-600">טוען…</p>
+          authRetryExhausted && !signedIn ? (
+            <AuthRetryStatus exhausted onRetry={() => void retryAuthentication()} pending="טוען…" />
+          ) : (
+            <p className="text-right text-sm text-slate-600">טוען…</p>
+          )
         ) : redirectingToLogin ? (
           <p className="text-right text-sm text-slate-600">מעבירים להתחברות…</p>
         ) : !showContent ? (
@@ -87,27 +114,28 @@ function ParentSearchContent() {
         ) : null}
 
         {showContent ? (
-          <div className="space-y-5">
-            <header className="text-right">
-              <h1 className="text-2xl font-bold leading-snug text-[#001F3F]">
+          <div className="space-y-1">
+            <header className="text-center">
+              <h1 className="text-xl font-bold leading-tight text-[#001F3F]">
                 חיפוש מהיר באפליקציה
               </h1>
-              <p className="mt-1 inline-flex items-center gap-1.5 text-[15px] font-medium text-slate-500">
-                <RequiredFieldMark />
-                <span>שדה חובה</span>
-              </p>
-              {parentPublicId ? (
-                <p className="mt-2 text-[15px] font-medium text-slate-500">
-                  מזהה: {parentPublicId}
-                </p>
-              ) : null}
             </header>
+            <p
+              className="flex w-full flex-row items-center justify-end text-[13px] font-medium leading-none text-[#C44747]"
+              dir="ltr"
+            >
+              <span>שדות חובה</span>
+              <span aria-hidden="true">{"\u00a0-\u00a0"}</span>
+              <span aria-hidden="true">*</span>
+            </p>
 
             <ParentSearchFiltersBar
               filters={draftFilters}
               invalidFields={invalidFields}
               onChange={(next) => {
-                setDraftFilters(normalizeParentSearchFilters(next));
+                const normalized = normalizeParentSearchFilters(next);
+                setDraftFilters(normalized);
+                if (user?.id) writeParentSearchMemory(user.id, normalized);
                 if (searchError) setSearchError(null);
                 if (invalidFields.length > 0) setInvalidFields([]);
               }}
@@ -122,7 +150,7 @@ function ParentSearchContent() {
               </p>
             ) : null}
 
-            <div className="pt-1">
+            <div>
               <button
                 type="button"
                 disabled={navigating}
@@ -132,6 +160,13 @@ function ParentSearchContent() {
                 <LongPrimaryCtaContent icon={<Search className={LONG_PRIMARY_CTA_ICON_CLASS} />}>
                   {PARENT_SITTER_SEARCH_CTA_LABEL}
                 </LongPrimaryCtaContent>
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                className="mt-2 min-h-11 w-full rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-[#001F3F]"
+              >
+                נקה את תנאי החיפוש
               </button>
             </div>
           </div>
@@ -145,7 +180,7 @@ export default function ParentSearchPage() {
   return (
     <Suspense
       fallback={
-        <MainLayout showBrandHeader={false}>
+        <MainLayout showBrandHeader={false} surfaceClassName="parent-search-surface">
           <div className="p-4 text-right text-sm text-slate-600">טוען…</div>
         </MainLayout>
       }

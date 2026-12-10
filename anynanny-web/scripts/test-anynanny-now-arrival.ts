@@ -389,9 +389,9 @@ assert.equal(recovered.open?.timing_mode, "asap");
 assert.equal(recovered.clearCurrent, false);
 
 const modal = read("components/sitter/SitterBroadcastAlertModal.tsx");
-const parentPage = read("app/parent/broadcast/page.tsx");
+const parentPage = read("app/parent/broadcast/anynanny-now-setup-screen.tsx");
 const migration = read("supabase/migrations/20260928143000_anynanny_now_location_and_arrival.sql");
-const radar = read("app/parent/search/broadcast-radar/page.tsx");
+const radar = read("app/parent/search/broadcast-radar/anynanny-now-radar-screen.tsx");
 
 assert.match(modal, /broadcast_responses/);
 assert.match(modal, /buildNowBroadcastResponseInsert/);

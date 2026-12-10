@@ -9,7 +9,6 @@ import {
   OnboardingYesNo
 } from "@/components/onboarding/onboarding-fields";
 import { IsraelCitiesMultiSelect } from "@/components/geo/israel-cities-multi-select";
-import { WelcomeReplayCard } from "@/components/welcome/welcome-replay-card";
 import { IdentityPersonalSection } from "@/components/identity/identity-personal-section";
 import { IdentityVerifiedBadgeLive } from "@/components/identity/verified-user-badge";
 import {
@@ -102,6 +101,7 @@ import {
   type SitterLanguage,
   type SitterProfileRow
 } from "@/lib/sitter/sitter-profile";
+import { SITTER_PHONE_DISCLOSURE_COPY } from "@/lib/legal/inquiry-phone-disclosure";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   formatContactPhoneDisplay,
@@ -770,8 +770,6 @@ export function SitterPersonalArea({ userId }: Props) {
         </div>
       </section>
 
-      <WelcomeReplayCard role="sitter" />
-
       {error ? (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>
       ) : null}
@@ -805,6 +803,7 @@ export function SitterPersonalArea({ userId }: Props) {
           dir="ltr"
           actionLabel={form.phone || authPhone ? "שינוי" : "הוספת מספר"}
         />
+        <p className="px-1 text-right text-xs leading-relaxed text-slate-600">{SITTER_PHONE_DISCLOSURE_COPY}</p>
         <PersonalStaticRow
           label="תעודת זהות"
           value={form.id_number}

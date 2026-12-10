@@ -169,7 +169,7 @@ const chat = read("components/chat/ChatInterface.tsx");
 assert.match(chat, /setMountedChatConversation\(bookingId\)/);
 assert.match(chat, /setChatComposerActive\(true\)/);
 assert.match(chat, /setChatComposerActive\(false\)/);
-assert.match(chat, /text-\[16px\]/);
+assert.match(read("components/chat/chat-thread-surface.tsx"), /text-\[16px\]/);
 assert.doesNotMatch(chat, /CHAT_GRACE_PERIOD/);
 
 const lifecycle = read("lib/chat/chat-lifecycle.ts");

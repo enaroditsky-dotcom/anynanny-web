@@ -2,6 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+/** Same marker as `INTERACTIVE_DEMO_REQUEST_HEADER`. Kept local so this client does not import the demo. */
+const DEMO_REQUEST_HEADER = "x-anynanny-interactive-demo";
+
 /**
  * Middleware Supabase client using `@supabase/ssr`.
  * Do not use `@supabase/auth-helpers-nextjs` here — it JSON.parses cookie values
@@ -17,6 +20,7 @@ export function createSupabaseMiddlewareClient(request: NextRequest) {
     );
   }
 
+  request.headers.delete(DEMO_REQUEST_HEADER);
   let response = NextResponse.next({ request: { headers: request.headers } });
 
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
@@ -26,6 +30,7 @@ export function createSupabaseMiddlewareClient(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        request.headers.delete(DEMO_REQUEST_HEADER);
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options)

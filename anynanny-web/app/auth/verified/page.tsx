@@ -19,7 +19,7 @@ import {
 } from "@/lib/auth/password-reset";
 import { navigateAfterAuth } from "@/lib/auth/redirect-after-sign-in";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { AnyNannyLogo } from "@/components/brand/anynanny-logo";
+import { AnyNannyScreenBrand } from "@/components/brand/anynanny-screen-brand";
 
 type VerifyState = "checking" | SignupVerifyView;
 
@@ -105,7 +105,7 @@ function EmailVerifiedContent() {
       dir="rtl"
     >
       <div className="mb-6 flex items-center justify-center">
-        <AnyNannyLogo variant="header" />
+        <AnyNannyScreenBrand />
       </div>
 
       <div className="w-full max-w-sm space-y-4 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">

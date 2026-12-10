@@ -89,7 +89,6 @@ const modified = {
   "availability": read("components/sitter/sitter-availability-manager.tsx"),
   "parent-details": read("components/sitter/parent-details-modal.tsx"),
   "broadcast-alert": read("components/sitter/SitterBroadcastAlertModal.tsx"),
-  "settings-sheet": read("components/settings/mobile-settings-ui.tsx"),
   "cancel-request": read("components/bookings/shift-cancellation-request-modal.tsx"),
   "cancel-incoming": read("components/bookings/shift-cancellation-incoming-modal.tsx"),
   "cancel-approved": read("components/bookings/shift-cancellation-approved-modal.tsx"),
@@ -113,6 +112,22 @@ assert.match(availability, /handleSaveDailyAvailability/);
 assert.doesNotMatch(availability, /max-h-\[85vh\]|max-h-\[90dvh\]/);
 assert.doesNotMatch(availability, /sticky bottom/);
 assert.doesNotMatch(availability, /z-50 flex items-center justify-center/);
+
+const settingsUi = read("components/settings/mobile-settings-ui.tsx");
+const settingsCss = read("app/globals.css");
+const notificationSettings = read("components/settings/notification-settings-section.tsx");
+const marketingSettings = read("components/settings/marketing-consent-section.tsx");
+
+assert.doesNotMatch(settingsUi, /SettingsModalSheet|data-settings-modal/);
+assert.doesNotMatch(settingsCss, /settings-modal-sheet-card/);
+assert.doesNotMatch(notificationSettings, /SettingsModalSheet|אילו התראות אקבל\?|PUSH_NOTIFICATION_KIND_LIST/);
+assert.match(notificationSettings, /התראות דחיפה/);
+assert.match(notificationSettings, /התראות קוליות/);
+assert.match(notificationSettings, /saveNotificationPreferencesForUser/);
+assert.match(marketingSettings, /הסכמה אופציונלית לעדכונים ולהטבות/);
+assert.match(marketingSettings, /לא מכבה הודעות שירות על משמרות, ביטולים ותשלומים/);
+assert.match(read("app/parent/settings/page.tsx"), /NotificationSettingsSection/);
+assert.match(read("app/sitter/settings/page.tsx"), /NotificationSettingsSection/);
 
 for (const [label, source] of Object.entries(modified)) {
   overlayContract(source, label);

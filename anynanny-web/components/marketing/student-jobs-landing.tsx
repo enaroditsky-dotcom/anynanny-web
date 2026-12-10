@@ -13,6 +13,7 @@ import {
   STUDENT_JOBS_SLOGAN,
   STUDENT_JOBS_SUPPORT
 } from "@/lib/marketing/student-jobs";
+import { MarketingPrivacyLink } from "@/components/marketing/marketing-privacy-link";
 import styles from "./student-jobs-landing.module.css";
 
 const BENEFIT_ICONS = [Clock3, Wallet, MapPin, ShieldCheck] as const;
@@ -101,13 +102,14 @@ export function StudentJobsLanding({
               })}
             </ul>
 
-            <a className={styles.primaryCta} href={signupHref} data-cta="sitter-signup" data-cta-placement="hero">
+            <a className={styles.primaryCta} href={signupHref} data-cta="sitter-signup" data-cta-placement="hero" data-press="">
               {withBrand(STUDENT_JOBS_PRIMARY_CTA)}
             </a>
             <p className={styles.signupNote}>{STUDENT_JOBS_SIGNUP_NOTE}</p>
           </div>
         </div>
       </main>
+      <MarketingPrivacyLink />
     </div>
   );
 }

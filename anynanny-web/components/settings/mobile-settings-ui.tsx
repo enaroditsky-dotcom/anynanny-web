@@ -164,41 +164,6 @@ export function RetroToggle({
   );
 }
 
-export function SettingsModalSheet({
-  open,
-  title,
-  onClose,
-  children
-}: {
-  open: boolean;
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  if (!open) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="settings-modal-title"
-      dir="rtl"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md animate-in fade-in slide-in-from-bottom-4 rounded-2xl border border-[#001F3F]/12 bg-white p-5 shadow-xl shadow-[#001F3F]/15 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="settings-modal-title" className="text-right text-base font-bold text-[#001F3F]">
-          {title}
-        </h2>
-        <div className="mt-4">{children}</div>
-      </div>
-    </div>
-  );
-}
-
 export function SettingsLogoutRow({ onLogout }: { onLogout: () => void }) {
   return (
     <SettingsRowGroup>

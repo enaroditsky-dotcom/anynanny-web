@@ -1,4 +1,5 @@
 import type { PublicSitterSearchCard } from "@/lib/sitter/sitter-profile";
+import { displayableMaskedPhone } from "@/lib/sitter/masked-phone-display";
 import { normalizeWorkingCities } from "@/lib/geo/israel-cities";
 import { formatSitterLanguagesDisplay, getSitterProfilesUserColumn } from "@/lib/sitter/sitter-profile";
 import { isExpertOnlyServiceKind } from "@/lib/sitter/expert-profile";
@@ -68,7 +69,8 @@ export function normalizePublicSearchCard(raw: unknown): PublicSitterSearchCard 
       row.identityVerified === true ||
       String(row.identity_verification_status ?? row.identityVerificationStatus ?? "")
         .trim()
-        .toLowerCase() === "verified"
+        .toLowerCase() === "verified",
+    masked_phone: displayableMaskedPhone(row.masked_phone ?? row.maskedPhone)
   };
 }
 

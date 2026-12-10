@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { BABYSITTER_CITIES, babysitterCityPath } from "@/lib/marketing/babysitter-cities";
 
 /** Canonical production origin. Sitemap URLs are absolute so they do not follow the request host. */
 export const SITE_ORIGIN = "https://www.anynanny.org";
@@ -26,6 +27,41 @@ export const PUBLIC_HOME_PAGE: PublicSitemapPage = {
  */
 export const SEO_LANDING_PAGES: readonly PublicSitemapPage[] = [
   {
+    path: "/story",
+    changeFrequency: "monthly",
+    priority: 0.6
+  },
+  {
+    path: "/marketing/meet",
+    changeFrequency: "monthly",
+    priority: 0.7
+  },
+  {
+    path: "/marketing/life",
+    changeFrequency: "monthly",
+    priority: 0.7
+  },
+  {
+    path: "/marketing/trust",
+    changeFrequency: "monthly",
+    priority: 0.7
+  },
+  {
+    path: "/marketing/preview",
+    changeFrequency: "monthly",
+    priority: 0.7
+  },
+  {
+    path: "/marketing/respect",
+    changeFrequency: "monthly",
+    priority: 0.7
+  },
+  {
+    path: "/marketing/sitters",
+    changeFrequency: "monthly",
+    priority: 0.7
+  },
+  {
     path: "/jobs/students",
     changeFrequency: "weekly",
     priority: 0.8
@@ -34,7 +70,34 @@ export const SEO_LANDING_PAGES: readonly PublicSitemapPage[] = [
     path: "/hanukkah",
     changeFrequency: "weekly",
     priority: 0.8
-  }
+  },
+  {
+    path: "/babysitter",
+    changeFrequency: "weekly",
+    priority: 0.9
+  },
+  {
+    path: "/app",
+    changeFrequency: "weekly",
+    priority: 0.9
+  },
+  {
+    path: "/parents",
+    changeFrequency: "weekly",
+    priority: 0.9
+  },
+  {
+    path: "/download",
+    changeFrequency: "weekly",
+    priority: 0.8
+  },
+  ...BABYSITTER_CITIES.map(
+    (city): PublicSitemapPage => ({
+      path: babysitterCityPath(city.slug),
+      changeFrequency: "weekly",
+      priority: 0.8
+    })
+  )
 ];
 
 /** Public legal pages linked from the marketing site. None of these set noindex. */

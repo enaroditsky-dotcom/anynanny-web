@@ -82,8 +82,8 @@ export const SITTER_AWAITING_RATING_LABEL = "ממתין לדירוג" as const;
 
 export const MANUAL_PAYMENT_CONFIRMED_NOTIFICATION = {
   kind: "manual_payment_confirmed",
-  title: "קבלת התשלום אושרה",
-  body: "הנני אישרה שהתשלום התקבל."
+  title: "✅ הבייביסיטר אישרה את קבלת התשלום",
+  body: "התשלום עבור המשמרת אושר והמשמרת הושלמה בהצלחה. תודה שבחרתם ב־AnyNanny!"
 } as const;
 
 export const MANUAL_PAYMENT_DENIED_NOTIFICATION = {
@@ -133,7 +133,7 @@ export type ParentManualSettlementStep =
 
 export type ManualPaymentDestinations = {
   bookingId: string;
-  /** True only when the sitter has declared cash as an accepted method. */
+  /** True when cash is parent-visible: enabled cash, or the NULL/empty enabled-set fallback. */
   cash: { available: boolean };
   bit: { available: boolean; destination?: string };
   paybox: { available: boolean; destination?: string; link?: string };

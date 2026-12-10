@@ -59,6 +59,7 @@ type Props = {
   busy?: boolean;
   /** When true, renders a non-interactive circle (timer / waiting states). */
   presentational?: boolean;
+  testId?: string;
 };
 
 export function DoubleShakeCircleButton({
@@ -67,7 +68,8 @@ export function DoubleShakeCircleButton({
   variant,
   onClick,
   busy = false,
-  presentational = false
+  presentational = false,
+  testId
 }: Props) {
   const hasSubLabel = Boolean(subLabel?.trim());
   const className = `${SESSION_CIRCLE_SIZE_CLASS} ${SESSION_CIRCLE_SHELL_CLASS} ${VARIANT_CLASS[variant]}`;
@@ -93,7 +95,7 @@ export function DoubleShakeCircleButton({
 
   if (presentational || variant === "disabled" || variant === "loading") {
     return (
-      <div style={circleStyle} className={className} role="status" aria-live="polite">
+      <div style={circleStyle} className={className} role="status" aria-live="polite" data-testid={testId}>
         {circleInner(
           variant === "loading" ? (
             <Loader2 className="h-6 w-6 shrink-0 animate-spin" aria-hidden />
@@ -112,6 +114,7 @@ export function DoubleShakeCircleButton({
       className={className}
       disabled={busy || isWaiting}
       onClick={onClick}
+      data-testid={testId}
     >
       {circleInner(busy ? <Loader2 className="h-6 w-6 shrink-0 animate-spin" aria-hidden /> : null)}
     </button>

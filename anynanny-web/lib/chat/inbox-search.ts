@@ -1,6 +1,7 @@
 export type InboxSearchableConversation = {
   partner_name?: string | null;
   partner_public_id?: string | null;
+  message_preview?: string | null;
 };
 
 export function normalizeInboxSearchQuery(query: string): string {
@@ -13,7 +14,7 @@ function compactId(value: string): string {
 
 /**
  * Matches a participant display name or AnyNanny public id.
- * "AN-1004", "an-1004", and the numeric fragment "1004" all match the same id.
+ * "AN-1004", "RAN-1001", "RP-1001", and the numeric fragment "1004" all match that stored id.
  * An empty query matches every conversation.
  */
 export function conversationMatchesInboxQuery(
@@ -25,8 +26,10 @@ export function conversationMatchesInboxQuery(
 
   const name = (row.partner_name ?? "").trim().toLowerCase();
   const publicId = (row.partner_public_id ?? "").trim().toLowerCase();
+  const preview = (row.message_preview ?? "").trim().toLowerCase();
   if (name.includes(normalized)) return true;
   if (publicId.includes(normalized)) return true;
+  if (preview.includes(normalized)) return true;
 
   const compactPublicId = compactId(publicId);
   const compactQuery = compactId(normalized);

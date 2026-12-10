@@ -66,6 +66,9 @@ const publicSurfaces = [
   "lib/sitter/parent-sitter-search.ts",
   "lib/sitter/public-search-card.ts",
   "components/sitter/public-sitter-search-card.tsx",
+  "components/parent/parent-sitter-profile-card.tsx",
+  "components/parent/masked-sitter-phone.tsx",
+  "lib/sitter/masked-phone-display.ts",
   "app/parent/search/page.tsx",
   "app/parent/search/results/page.tsx",
   "app/parent/sitter/[sitterId]/page.tsx"
@@ -75,6 +78,17 @@ for (const file of publicSurfaces) {
   assert.doesNotMatch(src, /\/api\/profile\/phone/);
   assert.doesNotMatch(src, /profiles\.phone|select\("phone"\)/);
 }
+
+const profileCard = read("components/parent/parent-sitter-profile-card.tsx");
+const parentProfile = read("app/parent/sitter/[sitterId]/page.tsx");
+assert.match(profileCard, /תיאום משמרת/);
+assert.match(profileCard, /פניית היכרות/);
+assert.match(parentProfile, /contact-phone/);
+assert.doesNotMatch(parentProfile, /tel:|wa\.me|whatsapp/);
+assert.match(
+  read("components/sitter/public-sitter-search-card.tsx"),
+  /maskedPhone=\{sitter\.masked_phone \?\? null\}/
+);
 
 const lifecycleSrc = read("lib/chat/chat-lifecycle.ts");
 assert.match(lifecycleSrc, /CHAT_GRACE_PERIOD_MS = 24 \* 60 \* 60 \* 1000/);

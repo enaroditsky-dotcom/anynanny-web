@@ -1,12 +1,13 @@
 "use strict";
 /**
- * Store listing URLs for the demo download CTA.
- * Leave empty until the real Google Play and App Store listings exist.
- * Empty values keep the buttons disabled — they must not open a search page.
+ * Public download destinations for the demo.
+ * iPhone opens the official App Store listing, without campaign query params.
+ * Android opens the official Google Play listing. Campaign params use `referrer`.
  */
-const GOOGLE_PLAY_URL = "";
-const APP_STORE_URL = "";
-const WEB_APP_URL = "";
+const APP_STORE_URL = "https://apps.apple.com/il/app/anynanny/id6813214477";
+const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=org.anynanny.app";
+/** Keep aligned with DOMAIN_SEPARATION_ENABLED in lib/hosts/site-classifier.ts. */
+const DOMAIN_SEPARATION_ENABLED = true;
 
 const STORE_UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
 
@@ -23,27 +24,23 @@ function liveStoreUrl(value) {
 
 function withCampaignParams(value) {
   const url = new URL(value);
+  if (url.origin === "https://apps.apple.com") return url.toString();
   const incoming = new URLSearchParams(window.location.search);
+  const utm = new URLSearchParams();
   STORE_UTM_KEYS.forEach((key) => {
     const raw = incoming.get(key);
     if (!raw) return;
     const trimmed = raw.trim();
     if (!trimmed || trimmed.length > 120) return;
-    url.searchParams.set(key, trimmed);
+    utm.set(key, trimmed);
   });
-  return url.toString();
-}
-
-function armStoreButton(button, value) {
-  const live = liveStoreUrl(value);
-  if (!live) {
-    button.disabled = true;
-    delete button.dataset.href;
-    return false;
+  if (url.origin === "https://play.google.com" && url.pathname === "/store/apps/details") {
+    if ([...utm.keys()].length === 0) return url.toString();
+    url.searchParams.set("referrer", utm.toString());
+    return url.toString();
   }
-  button.disabled = false;
-  button.dataset.href = withCampaignParams(live);
-  return true;
+  utm.forEach((paramValue, key) => url.searchParams.set(key, paramValue));
+  return url.toString();
 }
 
 function sitterSignupHref() {
@@ -63,25 +60,26 @@ function sitterSignupHref() {
     next: `/register?${next.toString()}`
   });
   utm.forEach((value, key) => welcome.set(key, value));
-  return `/welcome?${welcome.toString()}`;
+  const path = `/welcome?${welcome.toString()}`;
+  return DOMAIN_SEPARATION_ENABLED ? `https://app.anynanny.org${path}` : path;
 }
 
 document.querySelectorAll("[data-sitter-web-app]").forEach((link) => {
   link.setAttribute("href", sitterSignupHref());
 });
 
+function armStoreLink(link, value) {
+  if (!link || link.tagName !== "A") return false;
+  const live = liveStoreUrl(value);
+  if (!live) return false;
+  link.href = withCampaignParams(live);
+  return true;
+}
+
 document.querySelectorAll(".demo-store").forEach((block) => {
-  const google = block.querySelector('[data-store="google"]');
   const apple = block.querySelector('[data-store="apple"]');
-  const web = block.querySelector('[data-store="web"]');
-  const googleLive = google ? armStoreButton(google, GOOGLE_PLAY_URL) : false;
-  const appleLive = apple ? armStoreButton(apple, APP_STORE_URL) : false;
-  if (web) armStoreButton(web, WEB_APP_URL);
-  if (googleLive && appleLive) block.classList.add("is-live");
-  block.querySelectorAll("[data-store]").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (button.disabled || !button.dataset.href) return;
-      window.location.assign(button.dataset.href);
-    });
-  });
+  const play = block.querySelector('[data-store="play"]');
+  const appleLive = armStoreLink(apple, APP_STORE_URL);
+  const playLive = armStoreLink(play, GOOGLE_PLAY_URL);
+  if (appleLive || playLive) block.classList.add("is-live");
 });

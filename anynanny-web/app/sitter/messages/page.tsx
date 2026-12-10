@@ -9,14 +9,16 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { useOnlineRetryNonce } from "@/lib/auth/use-online-retry-nonce";
+import { browserAuthFailureMessage, resolveBrowserAuth } from "@/lib/supabase/browser-auth";
 
+import { AnynannySystemConversation } from "@/components/broadcast/anynanny-system-conversation";
 import { SitterBookingChatInbox } from "@/components/chat/booking-chat-inbox";
+import { InquiryChatThread } from "@/components/inquiries/inquiry-chat-thread";
 
 import { findChatBookingForParentSitter } from "@/lib/chat/booking-messages";
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-
-import { resolveBrowserAuth } from "@/lib/supabase/browser-auth";
 
 
 
@@ -27,8 +29,10 @@ function SitterMessagesInner() {
   const searchParams = useSearchParams();
 
   const parentIdFromQuery = searchParams.get("parentId")?.trim() ?? "";
+  const inquiryIdFromQuery = searchParams.get("inquiry")?.trim() ?? "";
 
   const { isLoading, signedIn, effectiveRole } = useAuth();
+  const authRetry = useOnlineRetryNonce();
 
   const [deepLinkError, setDeepLinkError] = useState<string | null>(null);
 
@@ -41,12 +45,18 @@ function SitterMessagesInner() {
       const auth = await resolveBrowserAuth();
 
       if (!auth.ok) {
-
-        setDeepLinkError("יש להתחבר מחדש");
-
+        if (auth.reason === "unavailable") {
+          authRetry.noteUnavailable();
+          if (authRetry.exhausted) {
+            setDeepLinkError(browserAuthFailureMessage(auth.reason, "יש להתחבר מחדש"));
+          }
+          return;
+        }
+        authRetry.noteSettled();
+        setDeepLinkError(browserAuthFailureMessage(auth.reason, "יש להתחבר מחדש"));
         return;
-
       }
+      authRetry.noteSettled();
 
 
 
@@ -78,7 +88,7 @@ function SitterMessagesInner() {
 
     },
 
-    [router]
+    [authRetry.exhausted, authRetry.noteSettled, authRetry.noteUnavailable, router]
 
   );
 
@@ -88,15 +98,20 @@ function SitterMessagesInner() {
 
     if (isLoading || !signedIn || effectiveRole !== "sitter") return;
 
+    if (inquiryIdFromQuery) return;
     if (parentIdFromQuery) {
 
       void openChatWithParent(parentIdFromQuery);
 
     }
 
-  }, [isLoading, signedIn, effectiveRole, parentIdFromQuery, openChatWithParent]);
+  }, [authRetry.nonce, effectiveRole, inquiryIdFromQuery, isLoading, openChatWithParent, parentIdFromQuery, signedIn]);
 
 
+
+  if (inquiryIdFromQuery) {
+    return <InquiryChatThread inquiryId={inquiryIdFromQuery} role="sitter" messagesHref="/sitter/messages" />;
+  }
 
   if (parentIdFromQuery && !deepLinkError) {
 
@@ -130,7 +145,12 @@ function SitterMessagesInner() {
 
       ) : null}
 
-      {!parentIdFromQuery ? <SitterBookingChatInbox /> : null}
+      {!parentIdFromQuery ? (
+        <>
+          <AnynannySystemConversation />
+          <SitterBookingChatInbox />
+        </>
+      ) : null}
 
     </>
 

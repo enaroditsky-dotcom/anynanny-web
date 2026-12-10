@@ -36,7 +36,7 @@ assert.match(dashboard, /useSitterBroadcastPause\(showSitterBookingApproval\)/);
 assert.match(host, /useAuth/);
 assert.match(host, /from "@\/components\/sitter\/SitterBroadcastAlertModal"/);
 assert.match(host, /<SitterBroadcastAlertModal sitterId=\{sitterId\} paused=\{paused\} \/>/);
-assert.match(host, /if \(isLoading \|\| !sitterId\)/);
+assert.match(host, /if \(!anynannyNowUserFacingEnabled\(\) \|\| isLoading \|\| !sitterId\)/);
 assert.equal((host.match(/<SitterBroadcastAlertModal /g) ?? []).length, 1);
 
 // Existing eligibility / dedupe / lifecycle must stay in the shared modal.

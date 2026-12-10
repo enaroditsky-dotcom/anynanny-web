@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { createBrowserClient } from "@supabase/ssr";
 import { AgeGateStep } from "@/components/auth/age-gate-step";
+import { MarketingConsentCheckbox } from "@/components/auth/marketing-consent-checkbox";
 import {
   LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
   TermsAcceptanceCheckbox
@@ -18,6 +18,7 @@ import {
 import { ExpertRegistrationFields } from "@/components/sitter/expert-registration-fields";
 import { upsertProfileOnSignup } from "@/lib/auth/supabase-profile";
 import { createLegalAcceptanceRecord } from "@/lib/legal/acceptance";
+import { createRegistrationMarketingConsent } from "@/lib/legal/marketing-consent";
 import {
   emptyExpertProfileDraft,
   expertDraftToProfilePatch,
@@ -31,13 +32,11 @@ import {
   SITTER_PROFILES_USER_COLUMN
 } from "@/lib/sitter/sitter-profile";
 import type { ProfileRole } from "@/lib/supabase/profiles";
-import { AnyNannyLogo } from "@/components/brand/anynanny-logo";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { AnyNannyScreenBrand } from "@/components/brand/anynanny-screen-brand";
+import { PasswordPeekField } from "@/components/auth/password-peek-field";
 
-const SUPABASE_URL = "https://dqycvddpdhxawdgdatfe.supabase.co";
-const SUPABASE_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxeWN2ZGRwZGh4YXdkZ2RhdGZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyNDMzNTEsImV4cCI6MjA5MzgxOTM1MX0.1nIMudhzgs1j41tzA4VhtEQjdIhztFWMmDoFU1G69-I";
-
-const supabase = createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+type RegistrationClient = NonNullable<ReturnType<typeof getSupabaseBrowserClient>>;
 
 const ROLE_LABELS: Record<ProfileRole, string> = {
   parent: "הורה",
@@ -45,6 +44,7 @@ const ROLE_LABELS: Record<ProfileRole, string> = {
 };
 
 async function persistExpertSitterProfile(
+  supabase: RegistrationClient,
   userId: string,
   draft: ExpertProfileDraft,
   names: { first_name: string; last_name: string }
@@ -84,6 +84,7 @@ async function persistExpertSitterProfile(
 function RegisterInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const supabase = getSupabaseBrowserClient();
 
   const role = useMemo((): ProfileRole | null => {
     const value = searchParams.get("role");
@@ -120,16 +121,23 @@ function RegisterInner() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [ageGatePassed, setAgeGatePassed] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [legalError, setLegalError] = useState<string | null>(null);
 
   useEffect(() => {
     setAgeGatePassed(false);
     setAcceptedLegal(false);
+    setMarketingConsent(false);
     setLegalError(null);
   }, [role]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!supabase) {
+      setErrorMsg("לקוח ה-Database אינו זמין.");
+      return;
+    }
 
     if (!role) {
       setErrorMsg(
@@ -169,6 +177,7 @@ function RegisterInner() {
     const trimmedFirst = firstName.trim();
     const trimmedLast = lastName.trim();
     const legalAcceptance = createLegalAcceptanceRecord();
+    const marketingConsentRecord = createRegistrationMarketingConsent(marketingConsent);
     const expertPatch = isExpert
       ? expertDraftToProfilePatch(expertDraft)
       : null;
@@ -216,7 +225,8 @@ function RegisterInner() {
           role,
           first_name: trimmedFirst,
           last_name: trimmedLast,
-          legalAcceptance
+          legalAcceptance,
+          marketingConsent: marketingConsentRecord
         });
 
         if (profileResult.error) {
@@ -225,7 +235,7 @@ function RegisterInner() {
 
         if (role === "sitter") {
           if (isExpert) {
-            await persistExpertSitterProfile(data.user.id, expertDraft, {
+            await persistExpertSitterProfile(supabase, data.user.id, expertDraft, {
               first_name: trimmedFirst,
               last_name: trimmedLast
             });
@@ -326,7 +336,7 @@ function RegisterInner() {
       <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
         <header className="mb-6 text-right">
           <div className="mb-4 flex justify-center">
-            <AnyNannyLogo variant="header" />
+            <AnyNannyScreenBrand />
           </div>
           <h1 className="text-2xl font-bold text-navy-header">
             יצירת חשבון
@@ -380,13 +390,13 @@ function RegisterInner() {
             autoComplete="email"
           />
 
-          <input
-            type="password"
+          <PasswordPeekField
+            name="password"
             required
             placeholder="סיסמה"
-            className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-navy-header"
+            inputClassName="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-navy-header"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             autoComplete="new-password"
           />
 
@@ -412,6 +422,12 @@ function RegisterInner() {
               setAcceptedLegal(checked);
               if (checked) setLegalError(null);
             }}
+          />
+          <MarketingConsentCheckbox
+            id="register-marketing-consent"
+            checked={marketingConsent}
+            disabled={loading}
+            onChange={setMarketingConsent}
           />
 
           <button

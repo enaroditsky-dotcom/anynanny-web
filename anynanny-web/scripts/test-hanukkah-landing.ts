@@ -119,7 +119,8 @@ for (const flame of HANUKKAH_FLAMES) {
 const durations = new Set(HANUKKAH_FLAMES.map((flame) => flame.duration));
 assert.equal(durations.size, HANUKKAH_FLAMES.length);
 assert.match(shell, /"\/hanukkah"/);
-assert.match(servedSitemap, /https:\/\/www\.anynanny\.org\/hanukkah/);
+assert.match(servedSitemap, /buildPublicSitemap/);
+assert.match(read("lib/seo/public-sitemap.ts"), /path: "\/hanukkah"/);
 
 assert.equal(
   buildPublicSitemap().some((entry) => entry.url === "https://www.anynanny.org/hanukkah"),

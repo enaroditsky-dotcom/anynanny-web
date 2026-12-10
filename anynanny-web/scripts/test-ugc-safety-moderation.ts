@@ -122,7 +122,8 @@ assert.match(blocks, /blocker_id/);
 
 const createBooking = read("lib/bookings/create-booking.ts");
 assert.match(createBooking, /assertMarketplacePairAllowed/);
-assert.match(createBooking, /status: "pending"/);
+assert.match(createBooking, /submit_booking_request/);
+assert.match(createBooking, /row.status !== "pending"/);
 
 const chatSend = read("lib/chat/booking-messages.ts");
 assert.match(chatSend, /assertMarketplacePairAllowed/);
@@ -132,7 +133,7 @@ const approve = read("lib/bookings/sitter-pending-bookings.ts");
 assert.match(approve, /assertMarketplacePairAllowed/);
 assert.match(approve, /status === "approved"/);
 
-const broadcastParent = read("app/parent/broadcast/page.tsx");
+const broadcastParent = read("app/parent/broadcast/anynanny-now-setup-screen.tsx");
 assert.match(broadcastParent, /fetchIsAccountSuspended/);
 
 const broadcastSitter = read("components/sitter/SitterBroadcastAlertModal.tsx");
@@ -230,7 +231,7 @@ assert.match(chatLogs, /requireAdminPage/);
 const prevPassword = process.env.ADMIN_DASHBOARD_PASSWORD;
 const prevSecret = process.env.ADMIN_SESSION_SECRET;
 process.env.ADMIN_DASHBOARD_PASSWORD = "ugc-test-password";
-delete process.env.ADMIN_SESSION_SECRET;
+process.env.ADMIN_SESSION_SECRET = "ugc-test-session-secret";
 assert.equal(isValidAdminSessionValue("1"), false);
 assert.equal(isValidAdminSessionValue(""), false);
 assert.equal(isValidAdminSessionValue("v1.1.deadbeef"), false);

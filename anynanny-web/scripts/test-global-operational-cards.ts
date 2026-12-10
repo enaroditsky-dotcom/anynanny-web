@@ -9,6 +9,7 @@ import {
   OPERATIONAL_EVENT_POPUP_DURATION_MS,
   isGlobalOperationalNotificationKind,
   operationalCardActionLabel,
+  shouldAutoDismissOperationalPopup,
   shouldPresentOperationalEventPopup
 } from "../lib/notifications/coordination";
 import {
@@ -44,7 +45,8 @@ assert.deepEqual(
     "payment_received",
     "shift_end_reminder",
     "missed_shift_clarification",
-    "admin_broadcast"
+    "admin_broadcast",
+    "introductory_inquiry"
   ]
 );
 assert.equal(isGlobalOperationalNotificationKind("payment_required"), false);
@@ -120,6 +122,13 @@ const ui = read("components/notifications/global-coordination-notifications.tsx"
 assert.match(ui, /isOperationalCardsSuppressedRoute/);
 assert.match(ui, /visibleItems/);
 assert.match(ui, /fetchUnreadAdminBroadcastNotifications/);
+assert.match(ui, /fetchUnreadPaymentCompletionNotifications/);
+assert.match(ui, /fetchUnreadOpenIntroductoryInquiryNotifications/);
+assert.match(ui, /mergeSitterIntroductoryInquiryNotifications/);
+assert.match(ui, /shouldAutoDismissOperationalPopup/);
+assert.match(ui, /INQUIRY_VIEWED_EVENT/);
+assert.doesNotMatch(ui, /\/sitter\/inquiries/);
+assert.match(ui, /kind: "introductory_inquiry"/);
 assert.doesNotMatch(ui, /isOperationalCardsSuppressedRoute\(pathname\)\) return null/);
 assert.doesNotMatch(ui, /fetchUnreadCoordinationNotifications/);
 assert.doesNotMatch(ui, /event: "\*"/);
@@ -141,11 +150,120 @@ assert.doesNotMatch(ui, /\[userId, isLoading, reload\]/);
 assert.doesNotMatch(ui, /if \(suppressCards\)[\s\S]{0,80}markNotificationsRead/);
 
 assert.equal(OPERATIONAL_EVENT_POPUP_DURATION_MS, 8000);
+assert.equal(shouldAutoDismissOperationalPopup({ kind: "booking_approved" }), true);
+assert.equal(
+  shouldAutoDismissOperationalPopup({ kind: "manual_payment_confirmed", payload: { status: "paid" } }),
+  true
+);
+assert.equal(shouldAutoDismissOperationalPopup({ kind: "admin_broadcast" }), false);
+assert.equal(
+  shouldAutoDismissOperationalPopup({
+    kind: "introductory_inquiry",
+    payload: { status: "open", inquiry_id: "inq-1" }
+  }),
+  false
+);
+assert.equal(
+  shouldAutoDismissOperationalPopup({
+    kind: "introductory_inquiry",
+    payload: { status: "acknowledged", inquiry_id: "inq-1" }
+  }),
+  true
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/sitter/dashboard",
+    kind: "introductory_inquiry",
+    dedupeKey: "inq-1",
+    payload: { status: "open", inquiry_id: "inq-1" }
+  }),
+  true
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/sitter/dashboard",
+    kind: "booking_request"
+  }),
+  false
+);
+assert.equal(
+  applyOperationalEventPopupChange(
+    [],
+    {
+      eventType: "INSERT",
+      new: {
+        id: "live-inquiry",
+        kind: "introductory_inquiry",
+        title: "פניית היכרות",
+        body: "התקבלה פניית היכרות חדשה.",
+        payload: { inquiry_id: "inq-1", status: "open", sitter_id: "sitter-1" },
+        dedupe_key: "inq-1",
+        created_at: "2026-12-06T10:00:00.000Z",
+        read_at: null
+      }
+    },
+    "/sitter/dashboard"
+  ).length,
+  1
+);
+const inquiryBesideBooking = applyOperationalEventPopupChange(
+  [
+    {
+      id: "n-approved",
+      kind: "booking_approved",
+      title: "הבייביסיטר אישרה את המשמרת!",
+      body: "",
+      payload: { booking_id: "b1" },
+      created_at: "2026-12-06T09:00:00.000Z",
+      read_at: null,
+      dedupe_key: "b1"
+    }
+  ],
+  {
+    eventType: "INSERT",
+    new: {
+      id: "live-inquiry",
+      kind: "introductory_inquiry",
+      title: "פניית היכרות",
+      body: "התקבלה פניית היכרות חדשה.",
+      payload: { inquiry_id: "inq-1", status: "open", sitter_id: "sitter-1" },
+      dedupe_key: "inq-1",
+      created_at: "2026-12-06T10:00:00.000Z",
+      read_at: null
+    }
+  },
+  "/sitter/profile"
+);
+assert.equal(inquiryBesideBooking.filter((row) => row.kind === "introductory_inquiry").length, 1);
+assert.equal(inquiryBesideBooking.some((row) => row.kind === "booking_approved"), true);
+const duplicateInquiry = applyOperationalEventPopupChange(
+  inquiryBesideBooking,
+  {
+    eventType: "INSERT",
+    new: {
+      id: "live-inquiry-2",
+      kind: "introductory_inquiry",
+      title: "פניית היכרות",
+      body: "התקבלה פניית היכרות חדשה.",
+      payload: { inquiry_id: "inq-1", status: "open", sitter_id: "sitter-1" },
+      dedupe_key: "inq-1",
+      created_at: "2026-12-06T10:05:00.000Z",
+      read_at: null
+    }
+  },
+  "/sitter/profile"
+);
+assert.equal(duplicateInquiry.filter((row) => row.kind === "introductory_inquiry").length, 1);
+assert.equal(duplicateInquiry.find((row) => row.kind === "introductory_inquiry")?.id, "live-inquiry-2");
+assert.equal(duplicateInquiry.some((row) => row.kind === "booking_approved"), true);
 assert.equal(
   shouldPresentOperationalEventPopup({
     eventType: "INSERT",
     pathname: "/parent/profile",
-    kind: "manual_payment_confirmed"
+    kind: "manual_payment_confirmed",
+    dedupeKey: "b1:paid"
   }),
   true
 );
@@ -153,7 +271,17 @@ assert.equal(
   shouldPresentOperationalEventPopup({
     eventType: "INSERT",
     pathname: "/parent/dashboard",
-    kind: "manual_payment_confirmed"
+    kind: "manual_payment_confirmed",
+    dedupeKey: "b1:paid"
+  }),
+  true
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/parent/dashboard",
+    kind: "manual_payment_confirmed",
+    dedupeKey: "b1"
   }),
   false
 );
@@ -183,7 +311,8 @@ assert.equal(
         kind: "manual_payment_confirmed",
         title: "קבלת התשלום אושרה",
         body: "",
-        payload: {},
+        payload: { status: "awaiting_sitter_rating" },
+        dedupe_key: "booking-historical",
         created_at: "2026-09-01T10:00:00.000Z",
         read_at: null
       }
@@ -200,9 +329,10 @@ assert.equal(
       new: {
         id: "live-pay",
         kind: "manual_payment_confirmed",
-        title: "קבלת התשלום אושרה",
+        title: "✅ הבייביסיטר אישרה את קבלת התשלום",
         body: "",
-        payload: {},
+        payload: { status: "paid" },
+        dedupe_key: "b1:paid",
         created_at: "2026-09-01T10:00:00.000Z",
         read_at: null
       }
@@ -214,7 +344,7 @@ assert.equal(
 
 const toast = read("components/notifications/global-chat-toast.tsx");
 assert.match(toast, /z-\[70\]/);
-assert.match(toast, /5\.5rem\+var\(--anynanny-now-dock/);
+assert.match(toast, /4\.75rem\+var\(--anynanny-now-dock/);
 assert.match(toast, /CHAT_COMPOSER_ACTIVE_EVENT/);
 assert.doesNotMatch(toast, /isOperationalCardsSuppressedRoute|\/parent\/dashboard/);
 

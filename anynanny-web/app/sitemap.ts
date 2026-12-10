@@ -1,24 +1,6 @@
 import type { MetadataRoute } from "next";
+import { buildPublicSitemap } from "@/lib/seo/public-sitemap";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: "https://www.anynanny.org",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: "https://www.anynanny.org/jobs/students",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
-      url: "https://www.anynanny.org/hanukkah",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-  ];
+  return buildPublicSitemap();
 }

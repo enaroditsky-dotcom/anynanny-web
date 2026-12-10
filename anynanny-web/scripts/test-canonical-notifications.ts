@@ -95,7 +95,8 @@ assert.deepEqual(
     "manual_payment_denied",
     "manual_payment_resolved_reported",
     "admin_broadcast",
-    "favorite_sitter_added"
+    "favorite_sitter_added",
+    "introductory_inquiry"
   ]
 );
 assert.equal(isCanonicalNotificationKind("admin_broadcast"), true);
@@ -128,7 +129,7 @@ assert.equal(
   notificationHrefForKind("manual_payment_reported", "sitter", { booking_id: "b1" }),
   "/sitter/dashboard"
 );
-assert.equal(notificationDedupeKey("manual_payment_confirmed", { bookingId: "b1" }), "b1");
+assert.equal(notificationDedupeKey("manual_payment_confirmed", { bookingId: "b1" }), "b1:paid");
 assert.equal(
   notificationHrefForKind("manual_payment_confirmed", "parent", { booking_id: "b1" }),
   "/parent/dashboard"
@@ -154,7 +155,8 @@ assert.equal(
 );
 
 // --- A. booking_request: one writer, sitter only ---
-assert.match(createBooking, /status:\s*"pending"/);
+assert.match(createBooking, /submit_booking_request/);
+assert.match(createBooking, /row.status !== "pending"/);
 assert.match(createBooking, /booking_source: bookingSource/);
 assert.doesNotMatch(createBooking, /notifications/);
 assert.doesNotMatch(createBooking, /createInAppNotification/);

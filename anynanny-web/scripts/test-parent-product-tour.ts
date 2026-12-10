@@ -27,6 +27,7 @@ import {
 } from "../lib/product-tour/session-guard";
 import { mergeParentTourRows } from "../lib/product-tour/tour-row";
 import { firstPresentTourSelector } from "../lib/product-tour/resolve-target";
+import { appDrawerLinks } from "../lib/navigation/app-side-drawer-destinations";
 import { PARENT_SITTER_SEARCH_CTA_LABEL } from "../lib/ui/long-primary-cta";
 import {
   clampTourTooltipWidth,
@@ -57,7 +58,7 @@ const searchPage = read("app/parent/search/page.tsx");
 const bottomNav = read("components/bottom-nav.tsx");
 const personal = read("components/parent/parent-personal-area.tsx");
 const sitterPersonal = read("components/sitter/sitter-personal-area.tsx");
-const broadcast = read("app/parent/broadcast/page.tsx");
+const broadcast = read("app/parent/broadcast/anynanny-now-setup-screen.tsx");
 const persistence = read("lib/product-tour/persistence.ts");
 const eligibility = read("lib/product-tour/eligibility.ts");
 const inboxUi = read("components/chat/booking-chat-inbox.tsx");
@@ -126,7 +127,7 @@ assert.equal(PARENT_TOUR_COPY.inviteTitle, "בואו להכיר את AnyNanny!")
 assert.equal(PARENT_TOUR_INVITE_IMAGE_SRC, "https://www.anynanny.org/images/onboarding/welcome-anynanny-tour.png");
 assert.equal(
   PARENT_TOUR_COPY.inviteBody,
-  "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, AnyNanny NOW!, הודעות, אזור אישי ועוד."
+  "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, הודעות, אזור אישי ועוד."
 );
 
 // 2. כן, תראו לי starts the tour
@@ -256,17 +257,17 @@ assert.match(searchFilters, /data-tour="verified-only"/);
 assert.match(searchFilters, /PARENT_SEARCH_VERIFIED_ONLY_LABEL/);
 assert.match(engine, /preserveTargetState/);
 
-// 9. AnyNanny NOW navigation works without sending a real request
-const nowStep = PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now");
-const nowExplain = PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now-explain");
-assert.equal(nowStep?.advanceMode, "click-target");
-assert.equal(nowExplain?.advanceMode, "next-button");
-assert.match(bottomNav, /data-tour="anynanny-now"/);
-assert.match(bottomNav, /href="\/parent\/broadcast"/);
+// 9. AnyNanny NOW is not a tour step and the live route does not start a broadcast
+assert.equal(PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now"), undefined);
+assert.equal(PARENT_TOUR_STEPS.find((step) => step.id === "anynanny-now-explain"), undefined);
+assert.doesNotMatch(provider, /onNow|PARENT_TOUR_NOW_PATH/);
+assert.doesNotMatch(bottomNav, /data-tour="anynanny-now"|href="\/parent\/broadcast"/);
+assert.match(bottomNav, /aria-label="בית"/);
+assert.match(read("app/parent/broadcast/page.tsx"), /redirect\("\/parent\/dashboard"\)/);
+assert.doesNotMatch(read("app/parent/broadcast/page.tsx"), /handleStartBroadcast|from\("broadcast_alerts"\)/);
 assert.match(broadcast, /data-tour="anynanny-now-explain"/);
-assert.doesNotMatch(engine, /broadcast_alerts|handleStartBroadcast/);
-assert.doesNotMatch(provider, /broadcast_alerts|handleStartBroadcast/);
 assert.match(broadcast, /handleStartBroadcast/);
+assert.doesNotMatch(engine, /broadcast_alerts|handleStartBroadcast/);
 
 // 10. Messages nav still targets the real Messages item and opens the short sequence
 const messagesStep = PARENT_TOUR_STEPS.find((step) => step.id === "messages");
@@ -332,7 +333,8 @@ assert.equal(afterShift?.targetSelector, PARENT_TOUR_SELECTORS.messagesChat);
 const personalStep = PARENT_TOUR_STEPS.find((step) => step.id === "personal-area");
 assert.equal(personalStep?.targetSelector, PARENT_TOUR_SELECTORS.personalArea);
 assert.equal(personalStep?.advanceMode, "click-target");
-assert.match(bottomNav, /tour: "personal-area"/);
+assert.doesNotMatch(bottomNav, /tour: "personal-area"/);
+assert.doesNotMatch(bottomNav, /data-tour="personal-area"/);
 assert.match(personal, /data-tour="identity-verification"/);
 assert.match(personal, /IdentityPersonalSection role="parent"/);
 
@@ -340,7 +342,23 @@ assert.match(personal, /IdentityPersonalSection role="parent"/);
 const settingsStep = PARENT_TOUR_STEPS.find((step) => step.id === "settings");
 assert.equal(settingsStep?.targetSelector, PARENT_TOUR_SELECTORS.settings);
 assert.equal(settingsStep?.advanceMode, "click-target");
-assert.match(bottomNav, /tour: "settings"/);
+assert.doesNotMatch(bottomNav, /tour: "settings"/);
+assert.doesNotMatch(bottomNav, /data-tour="settings"/);
+
+const drawerMenu = read("components/navigation/app-side-drawer-menu.tsx");
+const drawerHook = read("components/navigation/use-app-side-drawer.ts");
+const parentDrawerLinks = appDrawerLinks("parent");
+assert.equal(parentDrawerLinks.find((item) => item.id === "personal-area")?.href, "/parent/profile");
+assert.equal(parentDrawerLinks.find((item) => item.id === "personal-area")?.tour, "personal-area");
+assert.equal(parentDrawerLinks.find((item) => item.id === "settings")?.href, "/parent/settings");
+assert.equal(parentDrawerLinks.find((item) => item.id === "settings")?.tour, "settings");
+assert.match(drawerMenu, /"data-tour": item\.tour/);
+assert.match(engine, /APP_DRAWER_TOUR_STEP_ATTRIBUTE/);
+assert.match(engine, /data-product-tour-overlay/);
+assert.match(drawerHook, /readDrawerTourPresentationHold/);
+assert.doesNotMatch(read("lib/product-tour/parent-steps.ts"), /app-side-drawer|openDrawer/);
+assert.doesNotMatch(read("lib/product-tour/persistence.ts"), /app-side-drawer|data-product-tour-step/);
+assert.doesNotMatch(provider, /openDrawer|app-side-drawer/);
 
 // 13. skip works
 assert.equal(PARENT_TOUR_COPY.skip, "דלג על הסיור");
@@ -474,8 +492,6 @@ assert.equal(PARENT_TOUR_STEPS.map((step) => step.id).join(","), [
   "parent-search",
   "parent-search-filters",
   "verified-only",
-  "anynanny-now",
-  "anynanny-now-explain",
   "messages",
   "messages-chat",
   "messages-whatsapp",
@@ -485,7 +501,8 @@ assert.equal(PARENT_TOUR_STEPS.map((step) => step.id).join(","), [
   "settings"
 ].join(","));
 
-assert.match(dashboard, /data-tour="parent-home"/);
+assert.match(dashboard, /tour="parent-home"/);
+assert.match(read("components/dashboard/dashboard-profile-hero.tsx"), /data-tour=\{tour\}/);
 assert.match(searchFilters, /data-tour="parent-search-filters"/);
 assert.match(parentLayout, /<ParentTourProvider>/);
 assert.match(parentLayout, /<ProductPortalGate portal="parent">\{children\}<\/ProductPortalGate>/);

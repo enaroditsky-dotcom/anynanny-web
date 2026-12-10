@@ -1,12 +1,21 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useAdminQuery } from "@/components/admin/use-admin-query";
 import {
   BROADCAST_AUDIENCE_LABELS,
   BROADCAST_AUDIENCE_TYPES,
   DEFAULT_BROADCAST_AUDIENCE,
+  isBroadcastAudienceType,
   type BroadcastAudienceType
 } from "@/lib/admin/broadcast-audience";
+import { SelectedPublicIdField } from "@/components/admin/selected-public-id-field";
+import {
+  parseSelectedPublicIdList,
+  SELECTED_BROADCAST_AUDIENCE,
+  selectedPublicIdReasonLabel,
+  type SelectedPublicIdEntry
+} from "@/lib/admin/broadcast-selected-recipients";
 import {
   BROADCAST_BODY_MAX_LENGTH,
   BROADCAST_NEW_MESSAGE_CANCEL,
@@ -28,6 +37,9 @@ type PreviewState = {
   body: string;
   cta_label: string | null;
   cta_route: string | null;
+  ok: boolean;
+  error: string | null;
+  entries: SelectedPublicIdEntry[];
 };
 
 function newIdempotencyKey(): string {
@@ -38,7 +50,12 @@ function newIdempotencyKey(): string {
 }
 
 export function AdminBroadcastForm() {
-  const [audience, setAudience] = useState<BroadcastAudienceType>(DEFAULT_BROADCAST_AUDIENCE);
+  const { params, replaceQuery } = useAdminQuery();
+  const audienceParam = params.get("audience");
+  const audience: BroadcastAudienceType = isBroadcastAudienceType(audienceParam)
+    ? audienceParam
+    : DEFAULT_BROADCAST_AUDIENCE;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [ctaLabel, setCtaLabel] = useState("");
@@ -50,6 +67,13 @@ export function AdminBroadcastForm() {
   const [success, setSuccess] = useState<string | null>(null);
   const sendKeyRef = useRef<string>(newIdempotencyKey());
   const sendingLockRef = useRef(false);
+  const [seenAudience, setSeenAudience] = useState(audience);
+  if (seenAudience !== audience) {
+    setSeenAudience(audience);
+    setPreview(null);
+    setError(null);
+    setSuccess(null);
+  }
 
   const payload = useMemo(
     () => ({
@@ -62,8 +86,17 @@ export function AdminBroadcastForm() {
     [audience, title, body, ctaLabel, ctaRoute]
   );
 
+  const selectedRequest = () =>
+    audience === SELECTED_BROADCAST_AUDIENCE ? { public_ids: selectedIds } : {};
+
+  const changeSelectedIds = (ids: string[]) => {
+    setSelectedIds(ids);
+    setPreview(null);
+  };
+
   const resetForm = () => {
-    setAudience(DEFAULT_BROADCAST_AUDIENCE);
+    replaceQuery({ audience: null });
+    setSelectedIds([]);
     setTitle("");
     setBody("");
     setCtaLabel("");
@@ -106,6 +139,8 @@ export function AdminBroadcastForm() {
       body?: string;
       cta_label?: string | null;
       cta_route?: string | null;
+      ok?: boolean;
+      entries?: Array<{ public_id?: string; role?: "parent" | "sitter" | null; ok?: boolean; reason?: string | null }>;
       already_sent?: boolean;
       test?: boolean;
     };
@@ -120,7 +155,11 @@ export function AdminBroadcastForm() {
     setError(null);
     setSuccess(null);
     try {
-      const json = await callApi("preview");
+      if (audience === SELECTED_BROADCAST_AUDIENCE) {
+        const parsedIds = parseSelectedPublicIdList(selectedIds);
+        if (!parsedIds.ok) throw new Error(parsedIds.error);
+      }
+      const json = await callApi("preview", selectedRequest());
       setPreview({
         audience: json.audience ?? audience,
         audience_label: json.audience_label ?? BROADCAST_AUDIENCE_LABELS[audience],
@@ -128,7 +167,15 @@ export function AdminBroadcastForm() {
         title: json.title ?? title.trim(),
         body: json.body ?? body.trim(),
         cta_label: json.cta_label ?? (ctaLabel.trim() || null),
-        cta_route: json.cta_route ?? (ctaRoute.trim() || null)
+        cta_route: json.cta_route ?? (ctaRoute.trim() || null),
+        ok: json.ok !== false,
+        error: typeof json.error === "string" ? json.error : null,
+        entries: (json.entries ?? []).map((entry) => ({
+          publicId: String(entry.public_id ?? ""),
+          role: entry.role === "parent" || entry.role === "sitter" ? entry.role : null,
+          ok: entry.ok === true,
+          reason: entry.reason ?? null
+        }))
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "תצוגה מקדימה נכשלה.");
@@ -154,11 +201,15 @@ export function AdminBroadcastForm() {
   const handleSend = async () => {
     if (sendingLockRef.current) return;
     const count = preview?.recipient_count;
-    if (count == null) {
+    if (!preview || count == null) {
       setError("יש לפתוח תצוגה מקדימה לפני השליחה.");
       return;
     }
-    const confirmed = window.confirm(broadcastConfirmMessage(count));
+    if (audience === SELECTED_BROADCAST_AUDIENCE && (!preview.ok || count < 1)) {
+      setError("יש לתקן את רשימת המזהים לפני השליחה.");
+      return;
+    }
+    const confirmed = window.confirm(broadcastConfirmMessage(preview.audience_label, count));
     if (!confirmed) return;
 
     sendingLockRef.current = true;
@@ -166,7 +217,7 @@ export function AdminBroadcastForm() {
     setError(null);
     setSuccess(null);
     try {
-      const json = await callApi("send", { idempotency_key: sendKeyRef.current });
+      const json = await callApi("send", { idempotency_key: sendKeyRef.current, ...selectedRequest() });
       if (json.already_sent) {
         setSuccess("ההודעה כבר נשלחה עם אותו מפתח. לא בוצעה שליחה כפולה.");
       } else {
@@ -181,12 +232,16 @@ export function AdminBroadcastForm() {
     }
   };
 
-  const sendDisabled = busy !== null || !preview;
+  const sendBlocked =
+    audience === SELECTED_BROADCAST_AUDIENCE &&
+    (preview == null || !preview.ok || preview.recipient_count < 1);
+  const sendDisabled = busy !== null || !preview || sendBlocked;
   const resetDisabled = busy !== null;
 
   return (
-    <div className="space-y-5" dir="rtl">
+    <div className="scroll-mt-28 space-y-5 outline-none" dir="rtl" id="admin-broadcast-message" tabIndex={-1}>
       <div className="space-y-3 rounded-xl border border-navy-200 bg-white p-5 shadow-sm">
+        <div id="admin-broadcast-message-audience" tabIndex={-1} className="scroll-mt-28 outline-none">
         <label className="block text-sm font-medium text-navy-900" htmlFor="broadcastAudience">
           קהל יעד
         </label>
@@ -195,8 +250,8 @@ export function AdminBroadcastForm() {
           className="w-full rounded-lg border border-navy-200 p-2 text-sm"
           value={audience}
           onChange={(event) => {
-            setAudience(event.target.value as BroadcastAudienceType);
-            setPreview(null);
+            const value = event.target.value;
+            replaceQuery({ audience: value === DEFAULT_BROADCAST_AUDIENCE ? null : value });
           }}
         >
           {BROADCAST_AUDIENCE_TYPES.map((value) => (
@@ -205,6 +260,18 @@ export function AdminBroadcastForm() {
             </option>
           ))}
         </select>
+        </div>
+        {audience === SELECTED_BROADCAST_AUDIENCE ? (
+          <div id="admin-broadcast-message-recipients" tabIndex={-1} className="scroll-mt-28 outline-none">
+            <SelectedPublicIdField
+              inputId="broadcastSelectedPublicIds"
+              ids={selectedIds}
+              entries={preview?.audience === audience ? preview.entries : []}
+              disabled={busy !== null}
+              onChange={changeSelectedIds}
+            />
+          </div>
+        ) : null}
 
         <label className="block text-sm font-medium text-navy-900" htmlFor="broadcastTitle">
           כותרת
@@ -234,7 +301,7 @@ export function AdminBroadcastForm() {
           }}
         />
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div id="admin-broadcast-message-cta" tabIndex={-1} className="grid scroll-mt-28 gap-3 outline-none sm:grid-cols-2">
           <div>
             <label className="block text-sm font-medium text-navy-900" htmlFor="broadcastCtaLabel">
               תווית CTA (אופציונלי)
@@ -272,6 +339,7 @@ export function AdminBroadcastForm() {
 
         <div className="flex flex-wrap gap-2">
           <button
+            id="admin-broadcast-message-preview"
             className="rounded-xl bg-navy-800 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             type="button"
             onClick={() => void handlePreview()}
@@ -280,6 +348,7 @@ export function AdminBroadcastForm() {
             {busy === "preview" ? "טוען…" : "תצוגה מקדימה"}
           </button>
           <button
+            id="admin-broadcast-message-test"
             className="rounded-xl border border-navy-200 bg-white px-4 py-2 text-sm font-semibold text-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
             type="button"
             onClick={() => void handleTest()}
@@ -288,6 +357,7 @@ export function AdminBroadcastForm() {
             {busy === "test" ? "שולח בדיקה…" : "שליחת הודעת בדיקה לעצמי"}
           </button>
           <button
+            id="admin-broadcast-message-new"
             className="rounded-xl border border-navy-200 bg-white px-4 py-2 text-sm font-semibold text-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
             type="button"
             onClick={requestNewBroadcast}
@@ -309,6 +379,12 @@ export function AdminBroadcastForm() {
             <span className="text-navy-600">מספר נמענים: </span>
             {preview.recipient_count}
           </p>
+          {preview.error ? (
+            <p className="text-red-800">{selectedPublicIdReasonLabel(preview.error) ?? preview.error}</p>
+          ) : null}
+          {audience === SELECTED_BROADCAST_AUDIENCE && !preview.ok ? (
+            <p className="text-red-800">השליחה חסומה עד שכל המזהים תקינים.</p>
+          ) : null}
           <p>
             <span className="text-navy-600">כותרת: </span>
             {preview.title}

@@ -549,7 +549,7 @@ export type SitterProfileRow = {
   id: string;
   user_id?: string;
 
-  /** Assigned on insert; babysitter AN-1001+ or expert CONS-1001+. */
+  /** Permanent public id. New sitters RAN-1001+, existing AN-1001+ or CONS-1001+. */
   nanny_serial?: string | null;
 
   /** Profile image URL stored on the linked public.profiles row and merged by the profile API. */
@@ -680,6 +680,13 @@ export type SitterProfilePublic = {
   identity_verified?: boolean;
 
   /**
+   * Already-masked contact mobile from profiles.phone (`054-123-4***`).
+   * Absent or null when the stored number is missing or invalid.
+   * Never a full number, and never a payout phone.
+   */
+  masked_phone?: string | null;
+
+  /**
    * Preferred receiving destination kind
    * (`bit` | `paybox` | `bank` | `card` | `cash`) when the public payload includes it.
    * Never phones, links, or account numbers.
@@ -722,6 +729,13 @@ export type PublicSitterSearchCard = {
 
   /** Display-only: profiles.identity_verification_status = verified. */
   identity_verified?: boolean;
+
+  /**
+   * Already-masked contact mobile from profiles.phone (`054-123-4***`).
+   * Absent or null when the stored number is missing or invalid.
+   * Never a full number, and never a payout phone.
+   */
+  masked_phone?: string | null;
 
   /** Service specialties offered (`babysitter`, consultants, doula). */
   service_types?: string[] | null;
@@ -807,7 +821,7 @@ export function hasSitterCompletedOnboarding(
 
 /**
  * Ensure a `sitter_profiles` row exists for this user.
- * Optionally seed signup names and service_types (so experts get CONS- on insert).
+ * Optionally seed signup names and service_types. The public id is assigned by the database and is not replaced when service types change.
  */
 export async function ensureSitterProfileRowForUser(
   supabase: SupabaseClient,

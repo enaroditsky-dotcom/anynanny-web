@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { User, Baby } from 'lucide-react';
 import { AgeGateStep } from '@/components/auth/age-gate-step';
+import { MarketingConsentCheckbox } from '@/components/auth/marketing-consent-checkbox';
 import {
   LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
   TermsAcceptanceCheckbox
@@ -14,11 +15,15 @@ import { resolvePostAuthPath } from '@/lib/auth/post-auth-destination';
 import { upsertProfileOnSignup } from '@/lib/auth/supabase-profile';
 import { saveSignupNamesToDevice } from '@/lib/auth/signup-names';
 import { createLegalAcceptanceRecord } from '@/lib/legal/acceptance';
+import { createRegistrationMarketingConsent } from '@/lib/legal/marketing-consent';
 import { isProfileRole } from '@/lib/supabase/profiles';
 import { ensureSitterProfileRowForUser } from '@/lib/sitter/sitter-profile';
 import { RequiredFieldMark } from '@/components/ui/required-field-mark';
+import { ACTIVE_HEADER_VARIANT } from '@/lib/brand/header-variant';
 import { AnyNannyLogo } from '@/components/brand/anynanny-logo';
+import { AnyNannyScreenBrand } from '@/components/brand/anynanny-screen-brand';
 import { AnynannyMascotPortrait } from '@/components/brand/anynanny-mascot-portrait';
+import { PasswordPeekField } from '@/components/auth/password-peek-field';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -33,6 +38,7 @@ export default function SignUpPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [legalError, setLegalError] = useState<string | null>(null);
 
   const brandColor = '#008080';
@@ -83,6 +89,7 @@ export default function SignUpPage() {
     const trimmedFirst = firstName.trim();
     const trimmedLast = lastName.trim();
     const legalAcceptance = createLegalAcceptanceRecord();
+    const marketingConsentRecord = createRegistrationMarketingConsent(marketingConsent);
     saveSignupNamesToDevice({ first_name: trimmedFirst, last_name: trimmedLast });
 
     try {
@@ -108,6 +115,7 @@ export default function SignUpPage() {
           first_name: trimmedFirst,
           last_name: trimmedLast,
           legalAcceptance,
+          marketingConsent: marketingConsentRecord,
         });
         if (profileResult.error) {
           console.warn('[sign-up] profile upsert:', profileResult.error);
@@ -137,17 +145,25 @@ export default function SignUpPage() {
     <div className="min-h-screen bg-stone-50 flex flex-col items-center justify-center p-4 font-sans dir-rtl" dir="rtl">
       <div className="w-full max-w-sm bg-white border border-stone-100 rounded-3xl p-8 shadow-sm">
         <div className="mb-8 flex flex-col items-center">
-          <div className="mb-6 flex justify-center py-1.5">
-            <AnynannyMascotPortrait
-              decorative
-              className="h-28 w-28"
-              borderClassName="border border-stone-100"
-              shadowClassName="shadow-sm"
-            />
-          </div>
-          <h1 className="flex w-full min-w-0 justify-center">
-            <AnyNannyLogo variant="hero" />
-          </h1>
+          {ACTIVE_HEADER_VARIANT === "default" ? (
+            <>
+              <div className="mb-6 flex justify-center py-1.5">
+                <AnynannyMascotPortrait
+                  decorative
+                  className="h-28 w-28"
+                  borderClassName="border border-stone-100"
+                  shadowClassName="shadow-sm"
+                />
+              </div>
+              <h1 className="flex w-full min-w-0 justify-center">
+                <AnyNannyLogo variant="hero" />
+              </h1>
+            </>
+          ) : (
+            <h1 className="flex w-full min-w-0 justify-center">
+              <AnyNannyScreenBrand />
+            </h1>
+          )}
         </div>
 
         {!(role && !ageGatePassed) ? (
@@ -175,6 +191,7 @@ export default function SignUpPage() {
                   setRole("sitter");
                   setAgeGatePassed(false);
                   setAcceptedLegal(false);
+                  setMarketingConsent(false);
                   setLegalError(null);
                   setErrorMsg(null);
                 }}
@@ -189,6 +206,7 @@ export default function SignUpPage() {
                   setRole("parent");
                   setAgeGatePassed(false);
                   setAcceptedLegal(false);
+                  setMarketingConsent(false);
                   setLegalError(null);
                   setErrorMsg(null);
                 }}
@@ -249,12 +267,12 @@ export default function SignUpPage() {
             placeholder="אימייל"
             autoComplete="email"
           />
-          <input
-            type="password"
+          <PasswordPeekField
+            name="password"
             required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full p-4 border border-stone-200 rounded-xl outline-none focus:border-[2px]"
+            onChange={setPassword}
+            inputClassName="w-full p-4 border border-stone-200 rounded-xl outline-none focus:border-[2px]"
             style={{ outlineColor: brandColor }}
             placeholder="סיסמה"
             autoComplete="new-password"
@@ -268,6 +286,12 @@ export default function SignUpPage() {
               setAcceptedLegal(checked);
               if (checked) setLegalError(null);
             }}
+          />
+          <MarketingConsentCheckbox
+            id="sign-up-marketing-consent"
+            checked={marketingConsent}
+            disabled={loading}
+            onChange={setMarketingConsent}
           />
           <button
             type="submit"

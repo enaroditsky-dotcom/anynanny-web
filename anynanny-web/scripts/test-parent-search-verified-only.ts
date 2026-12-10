@@ -203,8 +203,10 @@ const laterSearchCreates = readdirSync(resolve(root, "supabase/migrations"))
   );
 assert.ok(
   laterSearchCreates.includes("20260917013000_public_sitter_identity_verified_badge.sql"),
-  "identity badge search migration must be the latest list_public_sitters_search recreate"
+  "identity badge search migration must remain in the search history"
 );
-assert.equal(laterSearchCreates.sort().at(-1), "20260917013000_public_sitter_identity_verified_badge.sql");
+assert.equal(laterSearchCreates.sort().at(-1), "20261203200000_public_sitter_masked_contact_phone.sql");
+assert.match(read("supabase/migrations/20261203200000_public_sitter_masked_contact_phone.sql"), /p_verified_only/);
+assert.match(read("supabase/migrations/20261203200000_public_sitter_masked_contact_phone.sql"), /identity_verified/);
 
 console.log("Parent search verified-only filter checks passed.");

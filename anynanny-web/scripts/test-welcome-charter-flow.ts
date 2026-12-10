@@ -59,10 +59,9 @@ const acceptRoute = read("app/api/charter/accept/route.ts");
 const migration = read("supabase/migrations/20260902190000_user_charter_acceptances.sql");
 const parentOnboardingPage = read("app/parent/onboarding/page.tsx");
 const sitterOnboardingPage = read("app/sitter/onboarding/page.tsx");
-const landing = read("app/page.tsx");
+const landing = read("components/home/application-home-page.tsx");
 const parentPersonal = read("components/parent/parent-personal-area.tsx");
 const sitterPersonal = read("components/sitter/sitter-personal-area.tsx");
-const replayCard = read("components/welcome/welcome-replay-card.tsx");
 
 // 1–2. Sign Up → role → Welcome → existing signup/auth
 assert.equal(welcomeHref("parent"), "/welcome?role=parent");
@@ -87,7 +86,7 @@ assert.equal(nextPathAfterCharterAcceptance("sitter"), "/sitter/onboarding");
 assert.equal(onboardingPathForRole("parent"), "/parent/onboarding");
 assert.equal(onboardingPathForRole("sitter"), "/sitter/onboarding");
 assert.match(postAuth, /destinationBeforeRoleOnboarding|pathBeforeRoleOnboarding/);
-assert.match(postAuth, /hasAcceptedCurrentCharter/);
+assert.match(postAuth, /readCurrentCharterAcceptance/);
 assert.match(postAuth, /charterHref\("parent"\)/);
 assert.match(postAuth, /charterHref\("sitter"\)/);
 assert.doesNotMatch(postAuth, /welcomeHref\("parent"\)/);
@@ -187,9 +186,9 @@ assert.equal(
   resolvePreOnboardingPath({ role: "parent", onboardingComplete: false, charterAccepted: false }),
   "/charter?role=parent"
 );
-assert.match(welcomeFlow, /onboardingComplete/);
+assert.match(welcomeFlow, /onboardingState === "complete"/);
 assert.match(welcomeFlow, /\/parent\/dashboard/);
-assert.match(charterFlow, /onboardingComplete/);
+assert.match(charterFlow, /onboardingState === "complete"/);
 
 // 3–4. Initial Welcome is pre-auth and must not send signup users to login
 assert.match(welcomeFlow, /markSignupWelcomePlayed/);
@@ -198,19 +197,19 @@ assert.match(welcomeFlow, /nextPathAfterWelcome\(role, nextParam\)/);
 assert.doesNotMatch(welcomeFlow, /continueToCharter/);
 assert.doesNotMatch(welcomeFlow, /handleMandatoryComplete[\s\S]{0,500}\/auth\/login/);
 
-// 13–15 + Personal Area replay card
-assert.match(community, /ברוכים הבאים ל-AnyNanny/);
-assert.match(parentSettings, /CommunityResourcesSection/);
-assert.match(sitterSettings, /CommunityResourcesSection/);
-assert.match(parentPersonal, /WelcomeReplayCard role="parent"/);
-assert.match(sitterPersonal, /WelcomeReplayCard role="sitter"/);
-assert.match(replayCard, /ברוכים הבאים ל-AnyNanny/);
-assert.match(replayCard, /צפו שוב בסרטון ההיכרות של AnyNanny/);
-assert.match(replayCard, /welcomeReplayHref/);
-assert.doesNotMatch(replayCard, /\/api\/charter\/accept|onboarding/);
+// 13–15. Private account UI does not offer the welcome-video replay.
+assert.doesNotMatch(community, /ברוכים הבאים ל-AnyNanny|welcomeHref|PlayCircle/);
+assert.match(community, /קהילת AnyNanny/);
+assert.match(community, /charterFullHref/);
+assert.match(parentSettings, /CommunityResourcesSection role="parent"/);
+assert.match(sitterSettings, /CommunityResourcesSection role="sitter"/);
+assert.doesNotMatch(parentSettings, /ברוכים הבאים ל-AnyNanny|welcomeHref\(|WelcomeReplayCard/);
+assert.doesNotMatch(sitterSettings, /ברוכים הבאים ל-AnyNanny|welcomeHref\(|WelcomeReplayCard/);
+assert.doesNotMatch(parentPersonal, /WelcomeReplayCard|welcome-replay-card|ברוכים הבאים ל-AnyNanny/);
+assert.doesNotMatch(sitterPersonal, /WelcomeReplayCard|welcome-replay-card|ברוכים הבאים ל-AnyNanny/);
 assert.match(welcomeFlow, /mode === "replay"/);
 assert.match(welcomeFlow, /חזרה לאזור האישי/);
-assert.match(welcomeFlow, /AnyNannyLogo/);
+assert.match(welcomeFlow, /AnyNannyScreenBrand/);
 assert.match(acceptanceScreen, /AnyNannyLogo/);
 assert.doesNotMatch(welcomeFlow, /onMandatoryComplete.*replay/);
 assert.equal(

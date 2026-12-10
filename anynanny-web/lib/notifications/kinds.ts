@@ -1,4 +1,6 @@
 ﻿import { isInternalBroadcastCtaRoute } from "@/lib/admin/broadcast-cta";
+import { inquiryConversationHref } from "@/lib/inquiries/messages";
+import { broadcastQuestionHref, broadcastQuestionIdFromPayload } from "@/lib/broadcast/question-link";
 import { calendarBookingHref } from "@/lib/bookings/calendar-booking-href";
 
 export const CANONICAL_NOTIFICATION_KINDS = [
@@ -24,6 +26,7 @@ export const CANONICAL_NOTIFICATION_KINDS = [
   "manual_payment_resolved_reported",
   "admin_broadcast",
   "favorite_sitter_added",
+  "introductory_inquiry",
 ] as const;
 
 export type CanonicalNotificationKind =
@@ -69,10 +72,15 @@ export type CanonicalNotificationPayload = {
   gateway?: string | null;
   payment_method?: string | null;
   favorite_id?: string | null;
+  inquiry_id?: string | null;
   family_last_name?: string | null;
   cta_route?: string | null;
   cta_label?: string | null;
   is_test?: boolean | null;
+  question_id?: string | null;
+  smart_reply?: boolean | null;
+  nanny_variant?: "thumbs_up" | null;
+  source_question_id?: string | null;
 };
 
 export function isCanonicalNotificationKind(
@@ -91,6 +99,7 @@ export function notificationDedupeKey(
     hypApprovalId?: string | null;
     resolvedAt?: string | null;
     favoriteId?: string | null;
+    inquiryId?: string | null;
   }
 ): string | null {
   if (kind === "chat_message") return ids.messageId?.trim() || null;
@@ -114,6 +123,12 @@ export function notificationDedupeKey(
   }
 
   if (kind === "favorite_sitter_added") return ids.favoriteId?.trim() || null;
+  if (kind === "introductory_inquiry") return ids.inquiryId?.trim() || null;
+
+  if (kind === "manual_payment_confirmed") {
+    const bookingId = ids.bookingId?.trim();
+    return bookingId ? `${bookingId}:paid` : null;
+  }
 
   return ids.bookingId?.trim() || null;
 }
@@ -142,6 +157,8 @@ export function notificationHrefForKind(
   }
   if (kind === "broadcast_alert") return "/sitter/dashboard";
   if (kind === "admin_broadcast") {
+    const questionId = broadcastQuestionIdFromPayload(payload);
+    if (questionId) return broadcastQuestionHref(questionId);
     const ctaRoute = String(payload.cta_route ?? "").trim();
     if (ctaRoute && isInternalBroadcastCtaRoute(ctaRoute)) return ctaRoute;
     return role === "parent" ? "/parent/dashboard" : "/sitter/dashboard";
@@ -180,6 +197,10 @@ export function notificationHrefForKind(
   }
 
   if (kind === "favorite_sitter_added") return "/sitter/dashboard";
+
+  if (kind === "introductory_inquiry") {
+    return inquiryConversationHref(role, payload.inquiry_id);
+  }
 
   if (kind === "shift_confirmed") {
     return calendarBookingHref("/sitter/shifts", bookingId);

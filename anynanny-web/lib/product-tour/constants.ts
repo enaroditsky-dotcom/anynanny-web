@@ -97,7 +97,7 @@ export const PARENT_TOUR_SELECTORS = {
 export const PARENT_TOUR_COPY = {
   inviteTitle: "בואו להכיר את AnyNanny!",
   inviteBody:
-    "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, AnyNanny NOW!, הודעות, אזור אישי ועוד.",
+    "הכנו לכם סיור קצר שיעבור איתכם על הדברים החשובים באפליקציה — חיפוש בייביסיטר, הודעות, אזור אישי ועוד.",
   invitePrimary: "כן, תראו לי",
   inviteSecondary: "לא עכשיו",
   declinedBody: "תוכלו לראות את ההדרכה בכל רגע דרך ⚙️ הגדרות.",
@@ -107,9 +107,9 @@ export const PARENT_TOUR_COPY = {
   missingTarget: "השלב הזה לא זמין כרגע. אפשר להמשיך או לדלג.",
   completionTitle: "זהו, אתם מוכנים 😊",
   completionBody:
-    "אפשר להתחיל לחפש בייביסיטר — או להשתמש ב־AnyNanny NOW! כשצריכים מישהי ממש עכשיו.",
+    "אפשר להתחיל לחפש בייביסיטר לפי האזור, התאריך והשעות שמתאימים לכם.",
   completionPrimary: "התחילו לחפש",
-  completionSecondary: "AnyNanny NOW!",
+  completionSecondary: "התחילו לחפש",
   settingsTitle: "מדריך שימוש באפליקציה",
   settingsSubtitle: "הפעילו מחדש את הסיור הקצר של AnyNanny."
 } as const;

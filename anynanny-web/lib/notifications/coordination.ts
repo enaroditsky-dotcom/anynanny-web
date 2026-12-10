@@ -1,4 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAnsweredBroadcastQuestionIds } from "@/lib/broadcast/question-answer";
+import { broadcastQuestionIdFromPayload, omitAnsweredBroadcastQuestions } from "@/lib/broadcast/question-link";
+import {
+  ORDINARY_BROADCAST_CARD_LIMIT,
+  ordinaryAdminBroadcastsForReplay
+} from "@/lib/broadcast/question-replay";
 import { NOTIFICATIONS_TABLE } from "@/lib/chat/constants";
 import { formatBookingSchedule } from "@/lib/bookings/sitter-pending-bookings";
 import {
@@ -6,6 +12,12 @@ import {
   type CanonicalNotificationKind,
   type CanonicalNotificationPayload
 } from "@/lib/notifications/kinds";
+import { openIntroductoryInquiryIdsForSitter } from "@/lib/inquiries/open-count";
+import {
+  introductoryInquiryId,
+  isOpenIntroductoryInquiryNotification,
+  selectActionableIntroductoryInquiryNotifications
+} from "@/lib/notifications/introductory-inquiry-notifications";
 import { isOperationalCardsSuppressedRoute } from "@/lib/notifications/operational-card-routes";
 import { readSupabaseErrorMessage } from "@/lib/supabase/postgrest-schema";
 
@@ -30,7 +42,8 @@ export const OPERATIONAL_CARD_NOTIFICATION_KINDS = [
   "payment_received",
   "shift_end_reminder",
   "missed_shift_clarification",
-  "admin_broadcast"
+  "admin_broadcast",
+  "introductory_inquiry"
 ] as const satisfies readonly CanonicalNotificationKind[];
 
 export const GLOBAL_OPERATIONAL_NOTIFICATION_KINDS = [
@@ -50,7 +63,23 @@ export type CoordinationNotification = {
   payload: CanonicalNotificationPayload;
   created_at: string;
   read_at: string | null;
+  /** Persisted notifications.dedupe_key. Completion rows end with ":paid". */
+  dedupe_key: string | null;
 };
+
+/** Suffix written by the paid-completion notification. Historical confirm rows omit it. */
+export const PAID_PAYMENT_COMPLETION_DEDUPE_SUFFIX = ":paid";
+
+export function isPaidPaymentCompletionDedupeKey(value: unknown): boolean {
+  return String(value ?? "").trim().endsWith(PAID_PAYMENT_COMPLETION_DEDUPE_SUFFIX);
+}
+
+export function isPaidPaymentCompletionNotification(args: {
+  kind?: string | null;
+  dedupeKey?: unknown;
+}): boolean {
+  return String(args.kind ?? "") === "manual_payment_confirmed" && isPaidPaymentCompletionDedupeKey(args.dedupeKey);
+}
 
 const COORDINATION_KIND_SET = new Set<string>(COORDINATION_NOTIFICATION_KINDS);
 const GLOBAL_OPERATIONAL_KIND_SET = new Set<string>(GLOBAL_OPERATIONAL_NOTIFICATION_KINDS);
@@ -68,13 +97,14 @@ const COORDINATION_TITLE: Record<CoordinationNotificationKind, string> = {
 };
 
 const OPERATIONAL_FALLBACK_TITLE: Record<OperationalCardNotificationKind, string> = {
-  manual_payment_confirmed: "קבלת התשלום אושרה",
+  manual_payment_confirmed: "✅ הבייביסיטר אישרה את קבלת התשלום",
   manual_payment_denied: "התשלום לא אושר",
   manual_payment_resolved_reported: "ההורה דיווח שהתשלום הוסדר",
   payment_received: "תשלום התקבל",
   shift_end_reminder: "המשמרת מסתיימת בעוד 30 דקות",
   missed_shift_clarification: "המשמרת לא התקיימה",
-  admin_broadcast: "הודעת מערכת"
+  admin_broadcast: "הודעת מערכת",
+  introductory_inquiry: "פניית היכרות"
 };
 
 export function isCoordinationNotificationKind(value: string): value is CoordinationNotificationKind {
@@ -98,10 +128,57 @@ export function coordinationNotificationTitle(
   return COORDINATION_TITLE[kind] || String(fallbackTitle ?? "").trim() || "עדכון תיאום משמרת";
 }
 
+const HEBREW_TEXT = /[\u0590-\u05FF]/;
+
+export function introductoryInquiryNotificationTitle(
+  storedTitle: string | null | undefined,
+  payload?: CanonicalNotificationPayload | null
+): string {
+  const stored = String(storedTitle ?? "").trim();
+  if (HEBREW_TEXT.test(stored)) return stored;
+  if (String(payload?.message_id ?? "").trim()) return "הודעה חדשה בפניית היכרות";
+  switch (String(payload?.status ?? "")) {
+    case "cancelled":
+      return "הפנייה בוטלה";
+    case "acknowledged":
+      return "אושר יצירת קשר";
+    case "declined":
+      return "הפנייה נדחתה";
+    case "expired":
+      return "הפנייה פגה";
+    default:
+      return "פניית היכרות";
+  }
+}
+
+export function introductoryInquiryNotificationBody(
+  storedBody: string | null | undefined,
+  payload?: CanonicalNotificationPayload | null
+): string {
+  const stored = String(storedBody ?? "").trim();
+  if (String(payload?.message_id ?? "").trim() || HEBREW_TEXT.test(stored)) return stored;
+  switch (String(payload?.status ?? "")) {
+    case "cancelled":
+      return "ההורה ביטל את פניית ההיכרות.";
+    case "acknowledged":
+      return "הבייביסיטרית אישרה יצירת קשר.";
+    case "declined":
+      return "הבייביסיטרית דחתה את הפנייה.";
+    case "expired":
+      return "הפנייה לא נענתה ופגה אחרי 72 שעות.";
+    default:
+      return "התקבלה פניית היכרות חדשה.";
+  }
+}
+
 export function globalOperationalNotificationTitle(
   kind: GlobalOperationalNotificationKind,
-  fallbackTitle?: string | null
+  fallbackTitle?: string | null,
+  payload?: CanonicalNotificationPayload | null
 ): string {
+  if (kind === "introductory_inquiry") {
+    return introductoryInquiryNotificationTitle(fallbackTitle, payload);
+  }
   if (isCoordinationNotificationKind(kind)) {
     return coordinationNotificationTitle(kind, fallbackTitle);
   }
@@ -116,9 +193,11 @@ export function operationalCardActionLabel(
   payload?: CanonicalNotificationPayload
 ): string {
   if (kind === "admin_broadcast") {
+    if (broadcastQuestionIdFromPayload(payload)) return "למענה";
     const label = String(payload?.cta_label ?? "").trim();
     return label || "לפרטים";
   }
+  if (kind === "introductory_inquiry") return "פתיחת השיחה";
   if (kind === "payment_received") return "לארנק";
   if (
     kind === "manual_payment_confirmed" ||
@@ -172,14 +251,23 @@ export function mapCoordinationNotificationRow(row: Record<string, unknown>): Co
       ? (row.payload as CanonicalNotificationPayload)
       : {};
   const readAt = row.read_at == null || row.read_at === "" ? null : String(row.read_at);
+  const dedupeKey = String(row.dedupe_key ?? "").trim();
   return {
     id,
     kind: kindRaw,
-    title: globalOperationalNotificationTitle(kindRaw, row.title != null ? String(row.title) : null),
-    body: String(row.body ?? "").trim(),
+    title: globalOperationalNotificationTitle(
+      kindRaw,
+      row.title != null ? String(row.title) : null,
+      payload
+    ),
+    body:
+      kindRaw === "introductory_inquiry"
+        ? introductoryInquiryNotificationBody(row.body != null ? String(row.body) : null, payload)
+        : String(row.body ?? "").trim(),
     payload,
     created_at: String(row.created_at ?? ""),
-    read_at: readAt
+    read_at: readAt,
+    dedupe_key: dedupeKey || null
   };
 }
 
@@ -236,12 +324,84 @@ export function shouldPresentOperationalEventPopup(args: {
   eventType?: string;
   pathname: string | null;
   kind?: string | null;
+  dedupeKey?: unknown;
+  payload?: CanonicalNotificationPayload | null;
 }): boolean {
   if (String(args.eventType ?? "").toUpperCase() !== "INSERT") return false;
   const kind = String(args.kind ?? "");
   if (isAdminBroadcastNotificationKind(kind)) return true;
+  // Only the paid-completion row surfaces. Confirm-time rows share the kind and stay hidden.
+  if (kind === "manual_payment_confirmed") {
+    return isPaidPaymentCompletionDedupeKey(args.dedupeKey);
+  }
+  // An open introductory inquiry stays actionable on the sitter dashboard.
+  if (isOpenIntroductoryInquiryNotification({ kind, payload: args.payload })) return true;
   if (isOperationalCardsSuppressedRoute(args.pathname)) return false;
   return isGlobalOperationalNotificationKind(kind);
+}
+
+/** Broadcasts and open inquiry cards stay until the sitter acts. Other live cards use the short timer. */
+export function shouldAutoDismissOperationalPopup(args: {
+  kind?: string | null;
+  payload?: CanonicalNotificationPayload | null;
+}): boolean {
+  if (isAdminBroadcastNotificationKind(args.kind)) return false;
+  if (isOpenIntroductoryInquiryNotification(args)) return false;
+  return true;
+}
+
+/** Keep every other kind, and at most the newest paid-completion card. */
+export function collapsePaymentCompletionCards(
+  rows: CoordinationNotification[]
+): CoordinationNotification[] {
+  let newest: CoordinationNotification | null = null;
+  const others: CoordinationNotification[] = [];
+  for (const row of rows) {
+    if (row.kind !== "manual_payment_confirmed") {
+      others.push(row);
+      continue;
+    }
+    if (!isPaidPaymentCompletionDedupeKey(row.dedupe_key)) continue;
+    if (
+      !newest ||
+      String(row.created_at).localeCompare(String(newest.created_at)) > 0 ||
+      (String(row.created_at) === String(newest.created_at) && row.id.localeCompare(newest.id) > 0)
+    ) {
+      newest = row;
+    }
+  }
+  return sortNewestFirst(newest ? [...others, newest] : others);
+}
+
+/**
+ * Login and refresh replay. Historical confirm-time rows stay in the table and are not returned.
+ * An empty result is correct while the paid-completion migration has not created any ":paid" rows.
+ */
+export function selectReplayablePaymentCompletionNotifications(
+  rows: ReadonlyArray<Record<string, unknown>>
+): CoordinationNotification[] {
+  const completions = rows
+    .filter((row) => row.read_at == null || row.read_at === "")
+    .filter((row) =>
+      isPaidPaymentCompletionNotification({
+        kind: row.kind != null ? String(row.kind) : null,
+        dedupeKey: row.dedupe_key
+      })
+    )
+    .map((row) => mapCoordinationNotificationRow(row))
+    .filter((row): row is CoordinationNotification => Boolean(row));
+  return collapsePaymentCompletionCards(completions);
+}
+
+/** Close (X) persists read_at for this id. The auto-hide timer does not. */
+export function shouldPersistOperationalCardRead(args: {
+  markRead?: boolean;
+  kind?: string | null;
+  dedupeKey?: unknown;
+}): boolean {
+  if (!args.markRead) return false;
+  if (isAdminBroadcastNotificationKind(args.kind)) return false;
+  return isPaidPaymentCompletionNotification({ kind: args.kind, dedupeKey: args.dedupeKey });
 }
 
 export function applyOperationalEventPopupChange(
@@ -262,14 +422,46 @@ export function applyOperationalEventPopupChange(
 
   if (event !== "INSERT") return current;
 
-  const kind = String(payload.new?.kind ?? "");
-  if (!shouldPresentOperationalEventPopup({ eventType: event, pathname, kind })) {
+  const record = payload.new;
+  const kind = String(record?.kind ?? "");
+  const dedupeKey = record?.dedupe_key;
+  const notificationPayload = notificationPayloadFromRecord(record);
+  if (
+    !shouldPresentOperationalEventPopup({
+      eventType: event,
+      pathname,
+      kind,
+      dedupeKey,
+      payload: notificationPayload
+    })
+  ) {
     return current;
   }
 
-  const mapped = payload.new ? mapCoordinationNotificationRow(payload.new) : null;
+  const mapped = record ? mapCoordinationNotificationRow(record) : null;
   if (!mapped) return current;
-  return mergeCoordinationNotifications(current, mapped).slice(0, MAX_LIVE_OPERATIONAL_EVENT_POPUPS);
+  return capLiveOperationalEventPopups(collapsePaymentCompletionCards(mergeCoordinationNotifications(current, mapped)));
+}
+
+function notificationPayloadFromRecord(
+  record: Record<string, unknown> | null | undefined
+): CanonicalNotificationPayload | null {
+  const payload = record?.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  return payload as CanonicalNotificationPayload;
+}
+
+/** Open inquiry cards are not limited by the short-lived popup cap, and one inquiry keeps one card. */
+export function capLiveOperationalEventPopups(rows: CoordinationNotification[]): CoordinationNotification[] {
+  const inquiries: CoordinationNotification[] = [];
+  const others: CoordinationNotification[] = [];
+  for (const row of rows) {
+    if (isOpenIntroductoryInquiryNotification(row)) inquiries.push(row);
+    else others.push(row);
+  }
+  const openIds = new Set(inquiries.map((row) => introductoryInquiryId(row)).filter((id) => id.length > 0));
+  const dedupedInquiries = selectActionableIntroductoryInquiryNotifications(inquiries, openIds);
+  return sortNewestFirst([...dedupedInquiries, ...others.slice(0, MAX_LIVE_OPERATIONAL_EVENT_POPUPS)]);
 }
 
 export async function fetchUnreadCoordinationNotifications(
@@ -298,8 +490,7 @@ export async function fetchUnreadCoordinationNotifications(
   return { notifications: sortNewestFirst(notifications), error: null };
 }
 
-/** Unread admin system messages only — replayed on mount so offline recipients still see them. */
-export async function fetchUnreadAdminBroadcastNotifications(
+export async function fetchUnreadPaymentCompletionNotifications(
   supabase: SupabaseClient,
   userId: string
 ): Promise<{ notifications: CoordinationNotification[]; error: string | null }> {
@@ -308,20 +499,114 @@ export async function fetchUnreadAdminBroadcastNotifications(
 
   const { data, error } = await supabase
     .from(NOTIFICATIONS_TABLE)
-    .select("id, kind, title, body, payload, created_at, read_at")
+    .select("id, kind, title, body, payload, created_at, read_at, dedupe_key")
     .eq("user_id", uid)
-    .eq("kind", "admin_broadcast")
+    .eq("kind", "manual_payment_confirmed")
+    .like("dedupe_key", `%${PAID_PAYMENT_COMPLETION_DEDUPE_SUFFIX}`)
     .is("read_at", null)
     .order("created_at", { ascending: false })
-    .limit(5);
+    .limit(1);
 
   if (error) {
     return { notifications: [], error: readSupabaseErrorMessage(error) };
   }
 
-  const notifications = ((data ?? []) as Record<string, unknown>[])
+  return {
+    notifications: selectReplayablePaymentCompletionNotifications((data ?? []) as Record<string, unknown>[]),
+    error: null
+  };
+}
+
+/**
+ * Unread ordinary admin broadcasts. Interactive questions are excluded here so
+ * they cannot take these replay slots. The dashboard question card and the
+ * unanswered badge read the signed-in user's recipient rows instead.
+ * A failed answer lookup is reported and is not treated as "already answered".
+ */
+export async function fetchUnreadAdminBroadcastNotifications(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ notifications: CoordinationNotification[]; error: string | null; questionStatusError: string | null }> {
+  const uid = userId.trim();
+  if (!uid) return { notifications: [], error: null, questionStatusError: null };
+
+  const { data, error } = await supabase
+    .from(NOTIFICATIONS_TABLE)
+    .select("id, kind, title, body, payload, created_at, read_at")
+    .eq("user_id", uid)
+    .eq("kind", "admin_broadcast")
+    .is("read_at", null)
+    .filter("payload->>question_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(ORDINARY_BROADCAST_CARD_LIMIT);
+
+  if (error) {
+    return { notifications: [], error: readSupabaseErrorMessage(error), questionStatusError: null };
+  }
+
+  const notifications = sortNewestFirst(
+    ((data ?? []) as Record<string, unknown>[])
+      .map((row) => mapCoordinationNotificationRow(row))
+      .filter((row): row is CoordinationNotification => Boolean(row))
+  );
+  const includesQuestion = notifications.some((row) => broadcastQuestionIdFromPayload(row.payload));
+  const answered = includesQuestion
+    ? await fetchAnsweredBroadcastQuestionIds(supabase)
+    : { ids: new Set<string>(), error: null };
+  const withoutAnswered = answered.error
+    ? notifications.filter((row) => !broadcastQuestionIdFromPayload(row.payload))
+    : omitAnsweredBroadcastQuestions(notifications, answered.ids);
+
+  return {
+    notifications: ordinaryAdminBroadcastsForReplay(withoutAnswered),
+    error: null,
+    questionStatusError: answered.error ? "לא הצלחנו לבדוק אם השאלה כבר נענתה." : null
+  };
+}
+
+/**
+ * Unread sitter inquiry notifications whose inquiry is still open.
+ * A failed inquiry read returns an error so callers keep the cards they already show.
+ */
+export async function fetchUnreadOpenIntroductoryInquiryNotifications(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ notifications: CoordinationNotification[]; error: string | null }> {
+  const uid = userId.trim();
+  if (!uid) return { notifications: [], error: null };
+
+  const [notificationResult, inquiryResult] = await Promise.all([
+    supabase
+      .from(NOTIFICATIONS_TABLE)
+      .select("id, kind, title, body, payload, created_at, read_at, dedupe_key")
+      .eq("user_id", uid)
+      .eq("kind", "introductory_inquiry")
+      .is("read_at", null)
+      .order("created_at", { ascending: false }),
+    supabase.rpc("list_my_inquiries")
+  ]);
+
+  if (notificationResult.error) {
+    return { notifications: [], error: readSupabaseErrorMessage(notificationResult.error) };
+  }
+  if (inquiryResult.error || !Array.isArray(inquiryResult.data)) {
+    return {
+      notifications: [],
+      error: inquiryResult.error
+        ? readSupabaseErrorMessage(inquiryResult.error)
+        : "לא ניתן לבדוק אילו פניות עדיין פתוחות."
+    };
+  }
+
+  const mapped = ((notificationResult.data ?? []) as Record<string, unknown>[])
     .map((row) => mapCoordinationNotificationRow(row))
     .filter((row): row is CoordinationNotification => Boolean(row));
 
-  return { notifications: sortNewestFirst(notifications), error: null };
+  return {
+    notifications: selectActionableIntroductoryInquiryNotifications(
+      mapped,
+      openIntroductoryInquiryIdsForSitter(inquiryResult.data, uid)
+    ),
+    error: null
+  };
 }
