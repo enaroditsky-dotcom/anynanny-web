@@ -32,6 +32,7 @@ const CHROMELESS_PREFIXES = [
   "/privacy",
   "/delete-account",
   "/welcome",
+  "/hanukkah",
   "/charter",
   "/sitter/onboarding"
 ];
