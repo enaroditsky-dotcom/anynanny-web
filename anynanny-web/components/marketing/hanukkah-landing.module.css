@@ -1,0 +1,168 @@
+.page {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 42%, #ffffff 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, #fdf4fe 0%, #f7f8fc 48%, #d7eaf3 100%);
+}
+
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.poster {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1350 / 1165;
+  width: min(100cqw, calc(100cqh * 1350 / 1165));
+  max-width: 100%;
+  max-height: 100%;
+  line-height: 0;
+}
+
+.posterImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1350 / 1165;
+}
+
+.flames {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.flame {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: 50% 90%;
+  animation: flame-sway var(--dur) ease-in-out var(--delay) infinite;
+}
+
+.flameSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.halo,
+.tongue,
+.core,
+.reflection {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+}
+
+.halo {
+  animation: flame-glow calc(var(--dur) * 1.45) ease-in-out var(--delay) infinite;
+}
+
+.tongue {
+  animation: flame-tongue calc(var(--dur) * 0.82) ease-in-out calc(var(--delay) * 0.65) infinite;
+}
+
+.core {
+  animation: flame-core calc(var(--dur) * 0.58) ease-in-out calc(var(--delay) * 1.3) infinite;
+}
+
+.reflection {
+  transform-origin: 50% 50%;
+  animation: flame-glow calc(var(--dur) * 1.45) ease-in-out var(--delay) infinite;
+}
+
+@keyframes flame-sway {
+  0%,
+  100% {
+    transform: translate3d(calc(var(--sway) * -3.2%), 0, 0) rotate(-2.1deg) scale(0.96, 0.95);
+  }
+  28% {
+    transform: translate3d(calc(var(--sway) * 2.4%), -1%, 0) rotate(1.6deg) scale(1.03, 1.06);
+  }
+  63% {
+    transform: translate3d(calc(var(--sway) * -1.1%), 0.4%, 0) rotate(-1.2deg) scale(0.98, 1.01);
+  }
+}
+
+@keyframes flame-tongue {
+  0%,
+  100% {
+    transform: translateX(-4%) rotate(-2.4deg) scale(0.95, 0.94);
+    opacity: 0.72;
+  }
+  40% {
+    transform: translateX(5%) rotate(2.2deg) scale(1.04, 1.07);
+    opacity: 0.96;
+  }
+  72% {
+    transform: translateX(-2%) rotate(-0.8deg) scale(0.99, 1.02);
+    opacity: 0.8;
+  }
+}
+
+@keyframes flame-core {
+  0%,
+  100% {
+    transform: translateX(6%) scale(0.9, 0.93);
+    opacity: 0.55;
+  }
+  45% {
+    transform: translateX(-7%) scale(1.08, 1.12);
+    opacity: 1;
+  }
+  75% {
+    transform: translateX(2%) scale(0.96, 1.04);
+    opacity: 0.72;
+  }
+}
+
+@keyframes flame-glow {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flames {
+    display: none;
+  }
+}
+
+.hotspot {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  cursor: pointer;
+  background: transparent;
+  touch-action: manipulation;
+}
+
+.webappHotspot {
+  border-radius: 999px;
+}
+
+.storeHotspot {
+  border-radius: 0.7rem;
+}
+
+.page :where(a):focus-visible {
+  outline: 3px solid #001f3f;
+  outline-offset: 2px;
+}

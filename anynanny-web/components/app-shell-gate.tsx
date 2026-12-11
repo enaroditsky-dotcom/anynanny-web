@@ -42,6 +42,7 @@ const CHROMELESS_PREFIXES = [
   "/download",
   "/story",
   "/welcome",
+  "/hanukkah",
   "/charter",
   "/sitter/onboarding",
   "/dev/side-drawer",
