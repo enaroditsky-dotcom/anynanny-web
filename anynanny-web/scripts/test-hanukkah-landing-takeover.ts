@@ -11,6 +11,12 @@ import {
   HANUKKAH_LANDING_DURATION_MS,
   HANUKKAH_LANDING_ENDS_AT,
   HANUKKAH_LANDING_HOTSPOTS,
+  HANUKKAH_LANDING_MOBILE_HOTSPOTS,
+  HANUKKAH_LANDING_MOBILE_POSTER_BYTES,
+  HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT,
+  HANUKKAH_LANDING_MOBILE_POSTER_SHA256,
+  HANUKKAH_LANDING_MOBILE_POSTER_SRC,
+  HANUKKAH_LANDING_MOBILE_POSTER_WIDTH,
   HANUKKAH_LANDING_PLAY_URL,
   HANUKKAH_LANDING_POSTER_BYTES,
   HANUKKAH_LANDING_POSTER_HEIGHT,
@@ -38,6 +44,16 @@ assert.equal(poster.readUInt32BE(16), HANUKKAH_LANDING_POSTER_WIDTH);
 assert.equal(poster.readUInt32BE(20), HANUKKAH_LANDING_POSTER_HEIGHT);
 assert.equal(poster.length, HANUKKAH_LANDING_POSTER_BYTES);
 assert.equal(createHash("sha256").update(poster).digest("hex"), HANUKKAH_LANDING_POSTER_SHA256);
+
+const mobilePosterPath = HANUKKAH_LANDING_MOBILE_POSTER_SRC.replace(/^\//, "");
+const mobilePoster = readFileSync(resolve(root, "public", mobilePosterPath));
+assert.equal(mobilePoster.subarray(12, 16).toString("ascii"), "IHDR");
+assert.equal(mobilePoster.readUInt32BE(16), HANUKKAH_LANDING_MOBILE_POSTER_WIDTH);
+assert.equal(mobilePoster.readUInt32BE(20), HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT);
+assert.equal(mobilePoster.length, HANUKKAH_LANDING_MOBILE_POSTER_BYTES);
+assert.equal(createHash("sha256").update(mobilePoster).digest("hex"), HANUKKAH_LANDING_MOBILE_POSTER_SHA256);
+assert.equal(HANUKKAH_LANDING_MOBILE_POSTER_WIDTH, 941);
+assert.equal(HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT, 1672);
 
 assert.equal(HANUKKAH_LANDING_CAMPAIGN_ID, "hanukkah_landing_2026");
 assert.equal(HANUKKAH_LANDING_TIME_ZONE, "Asia/Jerusalem");
@@ -81,6 +97,16 @@ for (const box of boxes) {
 assert.equal(overlaps(HANUKKAH_LANDING_HOTSPOTS.webapp, HANUKKAH_LANDING_HOTSPOTS.appStore), false);
 assert.equal(overlaps(HANUKKAH_LANDING_HOTSPOTS.webapp, HANUKKAH_LANDING_HOTSPOTS.play), false);
 assert.equal(overlaps(HANUKKAH_LANDING_HOTSPOTS.appStore, HANUKKAH_LANDING_HOTSPOTS.play), false);
+
+const mobileBoxes = Object.values(HANUKKAH_LANDING_MOBILE_HOTSPOTS);
+for (const box of mobileBoxes) {
+  assert.ok(box.x >= 0 && box.y >= 0);
+  assert.ok(box.x + box.width <= HANUKKAH_LANDING_MOBILE_POSTER_WIDTH);
+  assert.ok(box.y + box.height <= HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT);
+}
+assert.equal(overlaps(HANUKKAH_LANDING_MOBILE_HOTSPOTS.webapp, HANUKKAH_LANDING_MOBILE_HOTSPOTS.appStore), false);
+assert.equal(overlaps(HANUKKAH_LANDING_MOBILE_HOTSPOTS.webapp, HANUKKAH_LANDING_MOBILE_HOTSPOTS.play), false);
+assert.equal(overlaps(HANUKKAH_LANDING_MOBILE_HOTSPOTS.appStore, HANUKKAH_LANDING_MOBILE_HOTSPOTS.play), false);
 
 const events: object[] = [];
 const gtag: string[] = [];
@@ -129,7 +155,20 @@ assert.match(takeover, /sessionStorage/);
 assert.match(takeover, /HANUKKAH_LANDING_APP_URL/);
 assert.match(takeover, /HANUKKAH_LANDING_APP_STORE_URL/);
 assert.match(takeover, /HANUKKAH_LANDING_PLAY_URL/);
-assert.doesNotMatch(takeover, /target="_blank"[\s\S]*HANUKKAH_LANDING_APP_URL|HANUKKAH_LANDING_APP_URL[\s\S]{0,80}target="_blank"/);
+assert.match(takeover, /HANUKKAH_LANDING_MOBILE_POSTER_SRC/);
+assert.match(takeover, /HANUKKAH_LANDING_POSTER_SRC/);
+assert.match(takeover, /HANUKKAH_LANDING_MOBILE_HOTSPOTS/);
+assert.match(takeover, /data-poster="mobile"/);
+assert.match(takeover, /data-poster="desktop"/);
+for (const anchor of takeover.split("<a").slice(1)) {
+  const opening = anchor.slice(0, anchor.indexOf("/>"));
+  if (opening.includes("HANUKKAH_LANDING_APP_URL")) {
+    assert.doesNotMatch(opening, /target="_blank"/);
+  }
+  if (opening.includes("HANUKKAH_LANDING_APP_STORE_URL") || opening.includes("HANUKKAH_LANDING_PLAY_URL")) {
+    assert.match(opening, /target="_blank"/);
+  }
+}
 assert.match(takeover, /createPortal/);
 assert.match(takeover, /document\.body/);
 assert.match(css, /justify-content:\s*flex-start/);
@@ -138,6 +177,10 @@ assert.doesNotMatch(css, /object-fit:\s*cover/);
 assert.doesNotMatch(css, /width:\s*min\(100%,\s*52rem\)/);
 assert.match(css, /width:\s*100%/);
 assert.match(css, /calc\(100dvh \* 1350 \/ 1165\)/);
+assert.match(css, /aspect-ratio:\s*941\s*\/\s*1672/);
+assert.match(css, /aspect-ratio:\s*1350\s*\/\s*1165/);
+assert.match(css, /\.posterDesktop\s*\{[^}]*display:\s*none/);
+assert.match(css, /\.posterMobile\s*\{[^}]*display:\s*none/);
 assert.match(css, /overflow-x:\s*hidden/);
 assert.match(css, /min-width:\s*44px/);
 assert.match(css, /min-height:\s*44px/);

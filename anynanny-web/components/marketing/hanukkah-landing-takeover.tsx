@@ -11,6 +11,10 @@ import {
   HANUKKAH_LANDING_CAMPAIGN_ID,
   HANUKKAH_LANDING_CLOSE_LABEL,
   HANUKKAH_LANDING_HOTSPOTS,
+  HANUKKAH_LANDING_MOBILE_HOTSPOTS,
+  HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT,
+  HANUKKAH_LANDING_MOBILE_POSTER_SRC,
+  HANUKKAH_LANDING_MOBILE_POSTER_WIDTH,
   HANUKKAH_LANDING_PLAY_LABEL,
   HANUKKAH_LANDING_PLAY_URL,
   HANUKKAH_LANDING_POSTER_ALT,
@@ -28,7 +32,8 @@ const DISMISS_KEY = `${HANUKKAH_LANDING_CAMPAIGN_ID}_dismissed`;
 export function HanukkahLandingTakeover({ endsAt, serverNow }: { endsAt: string; serverNow: number }) {
   const [open, setOpen] = useState(true);
   const reported = useRef(false);
-  const posterRef = useRef<HTMLDivElement>(null);
+  const mobilePosterRef = useRef<HTMLDivElement>(null);
+  const desktopPosterRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const remainingMs = Date.parse(endsAt) - serverNow;
@@ -70,17 +75,21 @@ export function HanukkahLandingTakeover({ endsAt, serverNow }: { endsAt: string;
 
   useLayoutEffect(() => {
     if (!open || !host) return;
-    const poster = posterRef.current;
     const close = closeRef.current;
-    if (!poster || !close) return;
+    if (!close) return;
     const place = () => {
+      const poster = [mobilePosterRef.current, desktopPosterRef.current].find((element) => {
+        const rect = element?.getBoundingClientRect();
+        return Boolean(rect && rect.width > 0 && rect.height > 0);
+      });
+      if (!poster) return;
       const rect = poster.getBoundingClientRect();
       const inset = 12;
       close.style.top = `${Math.max(inset, rect.top + inset)}px`;
       close.style.right = `${Math.max(inset, window.innerWidth - rect.right + inset)}px`;
     };
     place();
-    const scroller = poster.closest("[data-hanukkah-takeover]");
+    const scroller = close.closest("[data-hanukkah-takeover]");
     scroller?.addEventListener("scroll", place, { passive: true });
     window.addEventListener("resize", place);
     return () => {
@@ -111,13 +120,13 @@ export function HanukkahLandingTakeover({ endsAt, serverNow }: { endsAt: string;
       data-campaign={HANUKKAH_LANDING_CAMPAIGN_ID}
     >
       <div className={styles.column}>
-        <div className={styles.poster} ref={posterRef}>
+        <div className={`${styles.poster} ${styles.posterMobile}`} ref={mobilePosterRef} data-poster="mobile">
           <img
-            className={styles.posterImage}
-            src={HANUKKAH_LANDING_POSTER_SRC}
+            className={styles.posterImageMobile}
+            src={HANUKKAH_LANDING_MOBILE_POSTER_SRC}
             alt={HANUKKAH_LANDING_POSTER_ALT}
-            width={HANUKKAH_LANDING_POSTER_WIDTH}
-            height={HANUKKAH_LANDING_POSTER_HEIGHT}
+            width={HANUKKAH_LANDING_MOBILE_POSTER_WIDTH}
+            height={HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT}
             decoding="async"
             fetchPriority="high"
             draggable={false}
@@ -128,7 +137,10 @@ export function HanukkahLandingTakeover({ endsAt, serverNow }: { endsAt: string;
             aria-label={HANUKKAH_LANDING_APP_LABEL}
             data-cta={hanukkahLandingEventName("app_cta")}
             data-campaign={HANUKKAH_LANDING_CAMPAIGN_ID}
-            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_HOTSPOTS.webapp)}
+            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_MOBILE_HOTSPOTS.webapp, {
+              width: HANUKKAH_LANDING_MOBILE_POSTER_WIDTH,
+              height: HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT
+            })}
             onClick={() => recordHanukkahLandingEvent("app_cta")}
           />
           <a
@@ -139,7 +151,10 @@ export function HanukkahLandingTakeover({ endsAt, serverNow }: { endsAt: string;
             aria-label={HANUKKAH_LANDING_APP_STORE_LABEL}
             data-cta={hanukkahLandingEventName("app_store")}
             data-campaign={HANUKKAH_LANDING_CAMPAIGN_ID}
-            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_HOTSPOTS.appStore)}
+            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_MOBILE_HOTSPOTS.appStore, {
+              width: HANUKKAH_LANDING_MOBILE_POSTER_WIDTH,
+              height: HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT
+            })}
             onClick={() => recordHanukkahLandingEvent("app_store")}
           />
           <a
@@ -150,7 +165,61 @@ export function HanukkahLandingTakeover({ endsAt, serverNow }: { endsAt: string;
             aria-label={HANUKKAH_LANDING_PLAY_LABEL}
             data-cta={hanukkahLandingEventName("google_play")}
             data-campaign={HANUKKAH_LANDING_CAMPAIGN_ID}
-            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_HOTSPOTS.play)}
+            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_MOBILE_HOTSPOTS.play, {
+              width: HANUKKAH_LANDING_MOBILE_POSTER_WIDTH,
+              height: HANUKKAH_LANDING_MOBILE_POSTER_HEIGHT
+            })}
+            onClick={() => recordHanukkahLandingEvent("google_play")}
+          />
+        </div>
+        <div className={`${styles.poster} ${styles.posterDesktop}`} ref={desktopPosterRef} data-poster="desktop">
+          <img
+            className={styles.posterImageDesktop}
+            src={HANUKKAH_LANDING_POSTER_SRC}
+            alt={HANUKKAH_LANDING_POSTER_ALT}
+            width={HANUKKAH_LANDING_POSTER_WIDTH}
+            height={HANUKKAH_LANDING_POSTER_HEIGHT}
+            decoding="async"
+            draggable={false}
+          />
+          <a
+            className={`${styles.hotspot} ${styles.webappHotspot}`}
+            href={HANUKKAH_LANDING_APP_URL}
+            aria-label={HANUKKAH_LANDING_APP_LABEL}
+            data-cta={hanukkahLandingEventName("app_cta")}
+            data-campaign={HANUKKAH_LANDING_CAMPAIGN_ID}
+            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_HOTSPOTS.webapp, {
+              width: HANUKKAH_LANDING_POSTER_WIDTH,
+              height: HANUKKAH_LANDING_POSTER_HEIGHT
+            })}
+            onClick={() => recordHanukkahLandingEvent("app_cta")}
+          />
+          <a
+            className={`${styles.hotspot} ${styles.storeHotspot}`}
+            href={HANUKKAH_LANDING_APP_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={HANUKKAH_LANDING_APP_STORE_LABEL}
+            data-cta={hanukkahLandingEventName("app_store")}
+            data-campaign={HANUKKAH_LANDING_CAMPAIGN_ID}
+            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_HOTSPOTS.appStore, {
+              width: HANUKKAH_LANDING_POSTER_WIDTH,
+              height: HANUKKAH_LANDING_POSTER_HEIGHT
+            })}
+            onClick={() => recordHanukkahLandingEvent("app_store")}
+          />
+          <a
+            className={`${styles.hotspot} ${styles.storeHotspot}`}
+            href={HANUKKAH_LANDING_PLAY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={HANUKKAH_LANDING_PLAY_LABEL}
+            data-cta={hanukkahLandingEventName("google_play")}
+            data-campaign={HANUKKAH_LANDING_CAMPAIGN_ID}
+            style={hanukkahLandingHotspotStyle(HANUKKAH_LANDING_HOTSPOTS.play, {
+              width: HANUKKAH_LANDING_POSTER_WIDTH,
+              height: HANUKKAH_LANDING_POSTER_HEIGHT
+            })}
             onClick={() => recordHanukkahLandingEvent("google_play")}
           />
         </div>

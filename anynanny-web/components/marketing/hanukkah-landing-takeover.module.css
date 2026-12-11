@@ -34,12 +34,38 @@
   direction: ltr;
 }
 
-.posterImage {
+.posterMobile {
+  display: block;
+}
+
+.posterDesktop {
+  display: none;
+}
+
+.posterImageMobile,
+.posterImageDesktop {
   display: block;
   width: 100%;
   max-width: 100%;
   height: auto;
+}
+
+.posterImageMobile {
+  aspect-ratio: 941 / 1672;
+}
+
+.posterImageDesktop {
   aspect-ratio: 1350 / 1165;
+}
+
+@media (min-width: 64rem) {
+  .posterMobile {
+    display: none;
+  }
+
+  .posterDesktop {
+    display: block;
+  }
 }
 
 .close {
