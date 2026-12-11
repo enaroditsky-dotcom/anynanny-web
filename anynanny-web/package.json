@@ -10,6 +10,7 @@
     "test:domain-separation": "npx --yes tsx scripts/test-domain-separation.ts",
     "test:www-marketing-home": "npx --yes tsx scripts/test-www-marketing-home.ts",
     "test:story-homepage": "npx --yes tsx scripts/test-story-homepage.ts",
+    "test:hanukkah-landing-takeover": "npx --yes tsx scripts/test-hanukkah-landing-takeover.ts",
     "test:marketing-likes": "npx --yes tsx scripts/test-marketing-likes.ts",
     "test:sitter-ownership": "node scripts/test-sitter-discovery-ownership.mjs",
     "test:sitter-profiles-private": "npx --yes tsx scripts/test-sitter-profiles-private-select.ts",

@@ -22,7 +22,15 @@ import {
   buildMarketingHomeStructuredData
 } from "@/lib/marketing/marketing-home";
 import { marketingDocumentMetadata } from "@/lib/marketing/marketing-document";
+import { HanukkahLandingTakeover } from "@/components/marketing/hanukkah-landing-takeover";
+import {
+  HANUKKAH_LANDING_ENDS_AT,
+  isHanukkahLandingTakeoverActive
+} from "@/lib/marketing/hanukkah-landing-takeover";
 import { NOINDEX_METADATA } from "@/lib/seo/private-index";
+
+/** Campaign window is read on each request so it ends without another deploy. */
+export const dynamic = "force-dynamic";
 
 type HomeSearch = Record<string, string | string[] | undefined>;
 
@@ -111,12 +119,15 @@ export default async function HomePage({
   if (!marketingRootActive()) return <ApplicationHomePage />;
   const params = await searchParams;
   if ((await currentRootEntry(params)) === "marketing") {
+    const now = new Date();
+    const hanukkahTakeoverActive = isHanukkahLandingTakeoverActive(now);
     const structuredData = buildMarketingHomeStructuredData();
     return (
       <>
         {/*
           Next.js metadata turns a root canonical into the origin without a
           trailing slash. This is the single self-canonical for the marketing homepage.
+          The homepage markup stays in the document. The poster is a timed overlay.
         */}
         <link rel="canonical" href={MARKETING_HOME_CANONICAL} />
         <script
@@ -125,10 +136,15 @@ export default async function HomePage({
             __html: JSON.stringify(structuredData).replace(/</g, "\\u003c")
           }}
         />
-        <MarketingHomeAuthHandoff>
-          <StoryChapterHandoff />
-          <ConversionHome campaignSearch={searchFromRecord(params)} />
-        </MarketingHomeAuthHandoff>
+        <div id="marketing-home">
+          <MarketingHomeAuthHandoff>
+            <StoryChapterHandoff />
+            <ConversionHome campaignSearch={searchFromRecord(params)} />
+          </MarketingHomeAuthHandoff>
+        </div>
+        {hanukkahTakeoverActive ? (
+          <HanukkahLandingTakeover endsAt={HANUKKAH_LANDING_ENDS_AT} serverNow={now.getTime()} />
+        ) : null}
       </>
     );
   }
