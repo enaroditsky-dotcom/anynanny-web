@@ -3,9 +3,15 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  filterRowsByHide,
   filterVisibleConversations,
-  isConversationHiddenForUser
+  isConversationHiddenForUser,
+  laterActivityAt
 } from "../lib/chat/chat-visibility";
+import {
+  bookingIdsCountingAsUnread,
+  countNotificationsForVisibleInquiries
+} from "../lib/chat/hidden-unread";
 import {
   CHAT_INBOX_VISIBLE_CARDS,
   chatInboxListMaxHeight,
@@ -19,9 +25,11 @@ import {
   activeSwipeFrame,
   reduceSwipeCancel,
   reduceSwipeRelease,
+  rightEdgeOverlayStyle,
   shouldClaimHorizontalTouch,
   SWIPE_DELETE_THRESHOLD_PX,
-  SWIPE_DEADZONE_PX
+  SWIPE_DEADZONE_PX,
+  swipeOffsetPx
 } from "../lib/chat/swipe-to-delete";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -92,21 +100,32 @@ assert.match(inbox, /placeholder="חיפוש לפי שם או ID"/);
 assert.match(inbox, /לא נמצאה שיחה מתאימה/);
 assert.match(inbox, /setQuery\(event\.target\.value\)/);
 assert.match(inbox, /href=\{chatHref\(row\.booking_id\)\}/);
-assert.match(inbox, /aria-label=\{`מחיקת השיחה עם \$\{partnerLabel\}`\}/);
-assert.match(inbox, /touchAction: "pan-y"/);
-assert.match(inbox, /addEventListener\("touchmove", onTouchMove, \{ passive: false, capture: true \}\)/);
-assert.match(inbox, /event\.preventDefault\(\)/);
-assert.match(inbox, /translate3d\(\$\{px\}px, 0, 0\)/);
-assert.match(inbox, /pointerType === "touch"/);
-assert.match(inbox, /activeSwipeFrame/);
-assert.match(inbox, /shouldClaimHorizontalTouch/);
-assert.match(inbox, /swipeReleaseAction\(dx\) === "confirm"/);
-assert.match(inbox, /paintOffset\(0, true\)/);
+assert.match(inbox, /deleteLabel=\{`מחיקת השיחה עם \$\{partnerLabel\}`\}/);
+assert.match(inbox, /SwipeToDeleteRow/);
+assert.match(inbox, /hideInquiryChatForUser/);
+assert.match(inbox, /hideBookingChatForUser/);
+assert.match(inbox, /filterRowsByHide/);
 assert.match(inbox, /setSnapBackSignal/);
-assert.match(inbox, /bg-rose-600/);
-assert.match(inbox, /\[@media\(hover:hover\)\]:group-hover:opacity-100/);
 assert.doesNotMatch(inbox, /window\.confirm|document\.body\.style\.overflow/);
 assert.doesNotMatch(inbox, /h-dvh|h-screen/);
+assert.doesNotMatch(read("components/broadcast/anynanny-system-conversation.tsx"), /SwipeToDeleteRow/);
+
+const swipeRow = read("components/chat/swipe-to-delete-row.tsx");
+assert.match(swipeRow, /touchAction: "pan-y"/);
+assert.match(swipeRow, /addEventListener\("touchmove", onTouchMove, \{ passive: false, capture: true \}\)/);
+assert.match(swipeRow, /event\.preventDefault\(\)/);
+assert.match(swipeRow, /translate3d\(\$\{px\}px, 0, 0\)/);
+assert.match(swipeRow, /pointerType === "touch"/);
+assert.match(swipeRow, /activeSwipeFrame/);
+assert.match(swipeRow, /shouldClaimHorizontalTouch/);
+assert.match(swipeRow, /swipeReleaseAction\(dx\) === "confirm"/);
+assert.match(swipeRow, /paintOffset\(0, true\)/);
+assert.match(swipeRow, /right-0/);
+assert.match(swipeRow, /from-rose-600/);
+assert.match(swipeRow, /text-white/);
+assert.match(swipeRow, /aria-label=\{deleteLabel\}/);
+assert.match(swipeRow, /\[@media\(hover:hover\)\]:group-hover:opacity-100/);
+assert.doesNotMatch(swipeRow, /absolute inset-y-0 left-0/);
 
 const parentPage = read("app/parent/messages/page.tsx");
 const sitterPage = read("app/sitter/messages/page.tsx");
@@ -119,50 +138,62 @@ const shell = `${read("components/app-shell-gate.tsx")}\n${read("components/navi
 assert.match(shell, /overflow-y-auto/);
 assert.match(shell, /APP_SHELL_SCROLL_ID/);
 
-const below = reduceSwipeRelease(-(SWIPE_DELETE_THRESHOLD_PX - 1), 0);
+const below = reduceSwipeRelease(SWIPE_DELETE_THRESHOLD_PX - 1, 0);
 assert.equal(below.confirmOpen, false);
 assert.equal(below.offsetPx, 0);
 
-const tiny = reduceSwipeRelease(-(SWIPE_DEADZONE_PX - 1), 0);
+const tiny = reduceSwipeRelease(SWIPE_DEADZONE_PX - 1, 0);
 assert.equal(tiny.confirmOpen, false);
 assert.equal(tiny.offsetPx, 0);
 
-const vertical = reduceSwipeRelease(-SWIPE_DELETE_THRESHOLD_PX - 20, -SWIPE_DELETE_THRESHOLD_PX - 40);
+const vertical = reduceSwipeRelease(SWIPE_DELETE_THRESHOLD_PX + 20, SWIPE_DELETE_THRESHOLD_PX + 40);
 assert.equal(vertical.confirmOpen, false);
 assert.equal(vertical.offsetPx, 0);
 
-const above = reduceSwipeRelease(-SWIPE_DELETE_THRESHOLD_PX, 0);
+const leftward = reduceSwipeRelease(-SWIPE_DELETE_THRESHOLD_PX, 0);
+assert.equal(leftward.confirmOpen, false);
+assert.equal(leftward.offsetPx, 0);
+assert.equal(swipeOffsetPx(-40), 0);
+
+const above = reduceSwipeRelease(SWIPE_DELETE_THRESHOLD_PX, 0);
 assert.equal(above.confirmOpen, true);
-assert.ok(above.offsetPx <= -SWIPE_DELETE_THRESHOLD_PX);
+assert.ok(above.offsetPx >= SWIPE_DELETE_THRESHOLD_PX);
+
+const overlay = rightEdgeOverlayStyle(SWIPE_DELETE_THRESHOLD_PX);
+assert.ok(overlay.widthPercent > 28 && overlay.widthPercent < 70);
+assert.ok(overlay.opacity > 0);
+assert.deepEqual(rightEdgeOverlayStyle(0), { widthPercent: 0, opacity: 0 });
+assert.deepEqual(rightEdgeOverlayStyle(-20), { widthPercent: 0, opacity: 0 });
 
 const cancelled = reduceSwipeCancel();
 assert.equal(cancelled.confirmOpen, false);
 assert.equal(cancelled.offsetPx, 0);
 
-const following = activeSwipeFrame(-64, -8, "undecided");
+const following = activeSwipeFrame(64, 8, "undecided");
 assert.equal(following.axis, "horizontal");
-assert.equal(following.offsetPx, -64);
+assert.equal(following.offsetPx, 64);
 assert.equal(following.blockScroll, true);
 
-const jitter = activeSwipeFrame(-8, 3, "undecided");
+const jitter = activeSwipeFrame(8, 3, "undecided");
 assert.equal(jitter.axis, "undecided");
 assert.equal(jitter.offsetPx, 0);
 assert.equal(jitter.blockScroll, false);
 
-const verticalScroll = activeSwipeFrame(-18, -40, "undecided");
+const verticalScroll = activeSwipeFrame(18, 40, "undecided");
 assert.equal(verticalScroll.axis, "vertical");
 assert.equal(verticalScroll.offsetPx, 0);
 assert.equal(verticalScroll.blockScroll, false);
 
-const staysHorizontal = activeSwipeFrame(-70, -90, "horizontal");
+const staysHorizontal = activeSwipeFrame(70, 90, "horizontal");
 assert.equal(staysHorizontal.axis, "horizontal");
-assert.equal(staysHorizontal.offsetPx, -70);
+assert.equal(staysHorizontal.offsetPx, 70);
 assert.equal(staysHorizontal.blockScroll, true);
 
-assert.equal(shouldClaimHorizontalTouch(-9, -2, "undecided"), true);
-assert.equal(shouldClaimHorizontalTouch(-9, -2, "undecided") && activeSwipeFrame(-9, -2, "undecided").offsetPx === 0, true);
-assert.equal(shouldClaimHorizontalTouch(-6, -14, "undecided"), false);
-assert.equal(shouldClaimHorizontalTouch(-40, -4, "horizontal"), true);
+assert.equal(shouldClaimHorizontalTouch(9, 2, "undecided"), true);
+assert.equal(shouldClaimHorizontalTouch(9, 2, "undecided") && activeSwipeFrame(9, 2, "undecided").offsetPx === 0, true);
+assert.equal(shouldClaimHorizontalTouch(6, 14, "undecided"), false);
+assert.equal(shouldClaimHorizontalTouch(-40, -4, "undecided"), false);
+assert.equal(shouldClaimHorizontalTouch(40, 4, "horizontal"), true);
 
 const dialog = read("components/chat/delete-conversation-dialog.tsx");
 assert.match(dialog, /בטוח למחוק את הצ'ט הזה\?/);
@@ -218,5 +249,64 @@ assert.doesNotMatch(migration, /delete\s+from/i);
 assert.doesNotMatch(migration, /drop\s+table/i);
 assert.doesNotMatch(migration, /using \(true\)/);
 assert.doesNotMatch(migration, /public\.messages/);
+
+const inquiryMigration = read("supabase/migrations/20261212170515_inquiry_chat_hides.sql");
+assert.match(inquiryMigration, /create table if not exists public\.inquiry_chat_hides/);
+assert.match(inquiryMigration, /enable row level security/);
+assert.match(inquiryMigration, /user_id = \(select auth\.uid\(\)\)/);
+assert.match(inquiryMigration, /inquiry_message_row_visible\(inquiry_id\)/);
+assert.match(inquiryMigration, /grant select, insert, update on table public\.inquiry_chat_hides to authenticated/);
+assert.doesNotMatch(inquiryMigration, /grant\s+delete/i);
+assert.doesNotMatch(inquiryMigration, /for delete/);
+assert.doesNotMatch(inquiryMigration, /delete\s+from/i);
+assert.doesNotMatch(inquiryMigration, /public\.inquiry_messages/);
+assert.doesNotMatch(inquiryMigration, /using \(true\)/);
+
+const inquiryHide = read("lib/chat/inquiry-chat-hides.ts");
+assert.match(inquiryHide, /INQUIRY_CHAT_HIDES_TABLE/);
+assert.doesNotMatch(inquiryHide, /\.delete\(|inquiry_messages|introductory_inquiries/);
+
+assert.equal(laterActivityAt("2026-09-20T12:00:00.000Z", "2026-09-20T12:00:01.000Z"), "2026-09-20T12:00:01.000Z");
+const hiddenBookings = bookingIdsCountingAsUnread(
+  [
+    { bookingId: "booking-open", createdAt: "2026-09-20T10:00:00.000Z" },
+    { bookingId: "booking-past", createdAt: "2026-08-01T10:00:00.000Z" }
+  ],
+  new Map([["booking-open", hiddenAt]]),
+  new Map()
+);
+assert.deepEqual(hiddenBookings, ["booking-past"]);
+const restoredBookings = bookingIdsCountingAsUnread(
+  [{ bookingId: "booking-open", createdAt: "2026-09-20T10:00:00.000Z" }],
+  new Map([["booking-open", hiddenAt]]),
+  new Map([["booking-open", "2026-09-20T12:00:01.000Z"]])
+);
+assert.deepEqual(restoredBookings, ["booking-open"]);
+
+const hiddenInquiryNotes = countNotificationsForVisibleInquiries(
+  [
+    { inquiryId: "inq-hidden", createdAt: "2026-09-20T10:00:00.000Z" },
+    { inquiryId: "inq-open", createdAt: "2026-09-20T10:00:00.000Z" }
+  ],
+  new Map([["inq-hidden", hiddenAt]]),
+  new Map([["inq-hidden", "2026-09-20T10:00:00.000Z"]])
+);
+assert.equal(hiddenInquiryNotes, 1);
+const resurfacedInquiryNotes = countNotificationsForVisibleInquiries(
+  [{ inquiryId: "inq-hidden", createdAt: "2026-09-20T10:00:00.000Z" }],
+  new Map([["inq-hidden", hiddenAt]]),
+  new Map([["inq-hidden", "2026-09-20T12:00:01.000Z"]])
+);
+assert.equal(resurfacedInquiryNotes, 1);
+
+assert.equal(
+  filterRowsByHide(
+    [{ id: "inq-hidden", at: "2026-09-20T10:00:00.000Z" }, { id: "inq-open", at: "2026-09-21T10:00:00.000Z" }],
+    new Map([["inq-hidden", hiddenAt]]),
+    (row) => row.id,
+    (row) => row.at
+  ).map((row) => row.id).join(","),
+  "inq-open"
+);
 
 console.log("chat inbox ux ok");

@@ -10,6 +10,7 @@
  * and is not covered by an older hide.
  */
 export const BOOKING_CHAT_HIDES_TABLE = "booking_chat_hides" as const;
+export const INQUIRY_CHAT_HIDES_TABLE = "inquiry_chat_hides" as const;
 
 export type ConversationActivity = {
   booking_id: string;
@@ -40,4 +41,25 @@ export function filterVisibleConversations<T extends ConversationActivity>(
   return rows.filter(
     (row) => !isConversationHiddenForUser(hiddenAtFor(row.booking_id), row.last_message_at)
   );
+}
+
+export function filterRowsByHide<T>(
+  rows: readonly T[],
+  hides: ReadonlyMap<string, string>,
+  idOf: (row: T) => string,
+  activityOf: (row: T) => string | null | undefined
+): T[] {
+  return rows.filter((row) => !isConversationHiddenForUser(hides.get(idOf(row)), activityOf(row)));
+}
+
+/** Later of two timestamps. Missing values drop out. */
+export function laterActivityAt(
+  left: string | null | undefined,
+  right: string | null | undefined
+): string | null {
+  const leftMs = typeof left === "string" ? Date.parse(left) : Number.NaN;
+  const rightMs = typeof right === "string" ? Date.parse(right) : Number.NaN;
+  if (!Number.isFinite(leftMs)) return Number.isFinite(rightMs) ? right!.trim() : null;
+  if (!Number.isFinite(rightMs)) return left!.trim();
+  return rightMs > leftMs ? right!.trim() : left!.trim();
 }
