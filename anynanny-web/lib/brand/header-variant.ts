@@ -13,7 +13,7 @@ export const HEADER_VARIANTS = {
 
 export type HeaderVariant = keyof typeof HEADER_VARIANTS;
 
-export const ACTIVE_HEADER_VARIANT: HeaderVariant = "hanukkah";
+export const ACTIVE_HEADER_VARIANT: HeaderVariant = "default";
 
 export const HEADER_IMAGE_WIDTH = 2172;
 export const HEADER_IMAGE_HEIGHT = 724;
