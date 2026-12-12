@@ -39,7 +39,7 @@ export function InquiryConversationCard({
   const statusLabel = STATUS_LABEL[row.status] ?? "";
 
   return (
-    <li
+    <div
       className={`relative min-w-0 overflow-hidden rounded-2xl border shadow-sm ${
         past ? "border-slate-200 bg-slate-50" : "border-navy-header/10 bg-white"
       }`}
@@ -81,6 +81,6 @@ export function InquiryConversationCard({
           <InquiryCancelButton inquiryId={row.id} onSuccess={onCancelled} onError={onCancelError} />
         </div>
       ) : null}
-    </li>
+    </div>
   );
 }

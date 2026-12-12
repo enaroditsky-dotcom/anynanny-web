@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MESSAGES_TABLE } from "@/lib/chat/constants";
+import { visibleUnreadBookingIds } from "@/lib/chat/hidden-unread";
 import {
   isPostgrestMissingColumnError,
   isSupabaseRpcUnavailableError,
@@ -64,25 +65,20 @@ function logUnreadSchemaIssue(context: string, message: string): void {
   console.error(`[chat-unread] ${context}: ${message}`);
 }
 
-async function selectUnreadIncoming(
+async function selectAnyUnreadIncoming(
   supabase: SupabaseClient,
   userId: string,
   bookingId?: string
 ): Promise<{ unread: boolean; error: string | null }> {
-  const uid = userId.trim();
-  if (!uid) return { unread: false, error: null };
-
   let query = supabase
     .from(MESSAGES_TABLE)
     .select("id")
-    .neq("sender_id", uid)
+    .neq("sender_id", userId)
     .is("read_at", null)
     .limit(1);
 
   const trimmedBooking = bookingId?.trim();
-  if (trimmedBooking) {
-    query = query.eq("booking_id", trimmedBooking);
-  }
+  if (trimmedBooking) query = query.eq("booking_id", trimmedBooking);
 
   const { data, error } = await query;
   if (error) {
@@ -96,6 +92,46 @@ async function selectUnreadIncoming(
   }
 
   return { unread: Array.isArray(data) && data.length > 0, error: null };
+}
+
+async function selectUnreadIncoming(
+  supabase: SupabaseClient,
+  userId: string,
+  bookingId?: string
+): Promise<{ unread: boolean; error: string | null }> {
+  const uid = userId.trim();
+  if (!uid) return { unread: false, error: null };
+
+  const trimmedBooking = bookingId?.trim() ?? "";
+  // Opening one conversation still checks that thread's rows directly.
+  if (trimmedBooking) return selectAnyUnreadIncoming(supabase, uid, trimmedBooking);
+
+  const { data, error } = await supabase
+    .from(MESSAGES_TABLE)
+    .select("booking_id, created_at")
+    .neq("sender_id", uid)
+    .is("read_at", null);
+
+  if (error) {
+    const message = readSupabaseErrorMessage(error);
+    if (isPostgrestMissingColumnError(message, "read_at")) {
+      logUnreadSchemaIssue("messages.read_at is missing", message);
+    } else {
+      console.warn("[chat-unread] unread query:", message);
+    }
+    return { unread: false, error: message };
+  }
+
+  const rows = (Array.isArray(data) ? data : [])
+    .map((row) => ({
+      bookingId: String((row as { booking_id?: string }).booking_id ?? "").trim(),
+      createdAt: String((row as { created_at?: string }).created_at ?? "").trim()
+    }))
+    .filter((row) => row.bookingId);
+  if (rows.length === 0) return { unread: false, error: null };
+
+  const visible = await visibleUnreadBookingIds(supabase, uid, rows);
+  return { unread: visible.length > 0, error: null };
 }
 
 /**

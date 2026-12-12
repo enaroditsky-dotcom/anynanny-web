@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
-import { MessageCircle, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { MessageCircle } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { useOnlineRetryNonce } from "@/lib/auth/use-online-retry-nonce";
 import { browserAuthFailureMessage, resolveBrowserAuth } from "@/lib/supabase/browser-auth";
 import { BookingScheduleText } from "@/components/bookings/booking-schedule-label";
 import { DeleteConversationDialog } from "@/components/chat/delete-conversation-dialog";
+import { SwipeToDeleteRow } from "@/components/chat/swipe-to-delete-row";
 import { PageBackLink, PageBackRow } from "@/components/navigation/page-back-link";
 import {
   fetchBookingChatInboxForRole,
@@ -15,8 +16,11 @@ import {
   type BookingChatInboxRow
 } from "@/lib/chat/booking-messages";
 import { chatLifecycleFromInboxRow, type ChatLifecycle } from "@/lib/chat/chat-lifecycle";
+import { filterRowsByHide } from "@/lib/chat/chat-visibility";
 import { chatInboxListMaxHeight } from "@/lib/chat/inbox-list-layout";
 import { conversationMatchesInboxQuery, inboxSearchHasNoMatches } from "@/lib/chat/inbox-search";
+import { hideInquiryChatForUser, loadInquiryChatHides } from "@/lib/chat/inquiry-chat-hides";
+import { CHAT_INCOMING_MESSAGE_EVENT, notifyChatUnreadChanged } from "@/lib/chat/unread-messages";
 import { InquiryConversationCard } from "@/components/inquiries/inquiry-conversation-card";
 import {
   inquiryActivityAt,
@@ -25,15 +29,7 @@ import {
   parseInquiryInboxPayload,
   type InquiryInboxRow
 } from "@/lib/inquiries/messages";
-import {
-  activeSwipeFrame,
-  shouldClaimHorizontalTouch,
-  SWIPE_DEADZONE_PX,
-  SWIPE_MAX_DRAG_PX,
-  swipeOffsetPx,
-  swipeReleaseAction,
-  type SwipeAxis
-} from "@/lib/chat/swipe-to-delete";
+import { refreshAppBadgeBestEffort } from "@/lib/push/refresh-badge";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type BookingChatInboxProps = {
@@ -51,241 +47,62 @@ function ConversationCard({
   row,
   lifecycle,
   chatHref,
-  emptyPartnerLabel,
-  snapBackSignal,
-  onRequestDelete
+  emptyPartnerLabel
 }: {
   row: BookingChatInboxRow;
   lifecycle: ChatLifecycle;
   chatHref: (bookingId: string) => string;
   emptyPartnerLabel: string;
-  snapBackSignal: number;
-  onRequestDelete: () => void;
 }) {
   const past = lifecycle.section === "past";
   const cancelled = lifecycle.kind === "cancelled";
   const completed = lifecycle.kind === "completed";
   const partnerLabel = row.partner_name ?? emptyPartnerLabel;
-  const surfaceRef = useRef<HTMLLIElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const startRef = useRef<{ x: number; y: number } | null>(null);
-  const axisRef = useRef<SwipeAxis>("undecided");
-  const suppressClickRef = useRef(false);
-  const onRequestDeleteRef = useRef(onRequestDelete);
-  onRequestDeleteRef.current = onRequestDelete;
-
-  const paintOffset = useCallback((px: number, animate: boolean) => {
-    const node = cardRef.current;
-    if (!node) return;
-    node.style.transition = animate ? "transform 200ms ease-out" : "none";
-    node.style.transform = `translate3d(${px}px, 0, 0)`;
-  }, []);
-
-  const resetTracking = useCallback(() => {
-    startRef.current = null;
-    axisRef.current = "undecided";
-  }, []);
-
-  useEffect(() => {
-    paintOffset(0, true);
-    resetTracking();
-  }, [snapBackSignal, paintOffset, resetTracking]);
-
-  useEffect(() => {
-    const surface = surfaceRef.current;
-    if (!surface) return;
-
-    const onTouchStart = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      startRef.current = { x: touch.clientX, y: touch.clientY };
-      axisRef.current = "undecided";
-      suppressClickRef.current = false;
-    };
-
-    const onTouchMove = (event: TouchEvent) => {
-      const start = startRef.current;
-      if (!start || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      const dx = touch.clientX - start.x;
-      const dy = touch.clientY - start.y;
-      const frame = activeSwipeFrame(dx, dy, axisRef.current);
-      if (frame.axis === "vertical") {
-        suppressClickRef.current = true;
-        resetTracking();
-        paintOffset(0, true);
-        return;
-      }
-      if (shouldClaimHorizontalTouch(dx, dy, axisRef.current) && event.cancelable) {
-        event.preventDefault();
-      }
-      axisRef.current = frame.axis;
-      if (!frame.blockScroll) return;
-      paintOffset(frame.offsetPx, false);
-    };
-
-    const finishTouch = (event: TouchEvent, cancelled: boolean) => {
-      const start = startRef.current;
-      const axis = axisRef.current;
-      if (!start) return;
-      const touch = event.changedTouches[0];
-      const dx = touch ? touch.clientX - start.x : 0;
-      resetTracking();
-      if (!cancelled && axis === "horizontal" && swipeReleaseAction(dx) === "confirm") {
-        suppressClickRef.current = true;
-        paintOffset(swipeOffsetPx(dx), true);
-        onRequestDeleteRef.current();
-        return;
-      }
-      if (axis === "horizontal" && Math.abs(dx) >= SWIPE_DEADZONE_PX) {
-        suppressClickRef.current = true;
-      }
-      paintOffset(0, true);
-    };
-
-    const onTouchEnd = (event: TouchEvent) => finishTouch(event, false);
-    const onTouchCancel = (event: TouchEvent) => finishTouch(event, true);
-
-    // React pointer events stay passive, so the page scroller takes the touch
-    // before pointermove can slide the card. A non-passive touchmove can
-    // claim a clearly horizontal drag and let the card follow the finger.
-    surface.addEventListener("touchstart", onTouchStart, { passive: true });
-    surface.addEventListener("touchmove", onTouchMove, { passive: false, capture: true });
-    surface.addEventListener("touchend", onTouchEnd);
-    surface.addEventListener("touchcancel", onTouchCancel);
-    return () => {
-      surface.removeEventListener("touchstart", onTouchStart);
-      surface.removeEventListener("touchmove", onTouchMove, { capture: true });
-      surface.removeEventListener("touchend", onTouchEnd);
-      surface.removeEventListener("touchcancel", onTouchCancel);
-    };
-  }, [paintOffset, resetTracking]);
-
-  const onPointerDown = (event: PointerEvent<HTMLLIElement>) => {
-    if (event.pointerType === "touch" || event.button !== 0) return;
-    startRef.current = { x: event.clientX, y: event.clientY };
-    axisRef.current = "undecided";
-    suppressClickRef.current = false;
-  };
-
-  const onPointerMove = (event: PointerEvent<HTMLLIElement>) => {
-    if (event.pointerType === "touch") return;
-    const start = startRef.current;
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    const frame = activeSwipeFrame(dx, dy, axisRef.current);
-    if (frame.axis === "vertical") {
-      resetTracking();
-      paintOffset(0, true);
-      return;
-    }
-    axisRef.current = frame.axis;
-    if (!frame.blockScroll) return;
-    paintOffset(frame.offsetPx, false);
-  };
-
-  const endPointer = (event: PointerEvent<HTMLLIElement>, cancelled: boolean) => {
-    if (event.pointerType === "touch") return;
-    const start = startRef.current;
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    const axis = axisRef.current;
-    resetTracking();
-    if (!cancelled && axis === "horizontal" && swipeReleaseAction(dx) === "confirm") {
-      suppressClickRef.current = true;
-      paintOffset(swipeOffsetPx(dx), true);
-      onRequestDeleteRef.current();
-      return;
-    }
-    if (axis === "horizontal" && Math.abs(dx) >= SWIPE_DEADZONE_PX) {
-      suppressClickRef.current = true;
-    }
-    paintOffset(0, true);
-  };
 
   return (
-    <li
-      ref={surfaceRef}
-      className="relative overflow-hidden rounded-2xl"
-      style={{ touchAction: "pan-y" }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={(event) => endPointer(event, false)}
-      onPointerCancel={(event) => endPointer(event, true)}
-    >
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 z-0 flex items-center justify-center bg-rose-600 text-white"
-        style={{ width: SWIPE_MAX_DRAG_PX }}
-        aria-hidden
+    <div className="relative">
+      <Link
+        href={chatHref(row.booking_id)}
+        draggable={false}
+        className={`flex flex-row-reverse items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-sm transition ${
+          past
+            ? "border-slate-200 bg-slate-50 hover:bg-slate-100/80"
+            : "border-navy-header/10 bg-white hover:bg-brand-cream/40"
+        }`}
       >
-        <Trash2 className="h-5 w-5" />
-      </div>
-      <div ref={cardRef} className="relative z-10">
-        <div className="group relative">
-          <Link
-            href={chatHref(row.booking_id)}
-            draggable={false}
-            onClick={(event) => {
-              if (suppressClickRef.current) {
-                event.preventDefault();
-                suppressClickRef.current = false;
-              }
-            }}
-            className={`flex flex-row-reverse items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-sm transition ${
-              past
-                ? "border-slate-200 bg-slate-50 hover:bg-slate-100/80"
-                : "border-navy-header/10 bg-white hover:bg-brand-cream/40"
-            }`}
-          >
-            <span className="text-xs tabular-nums text-slate-500">
-              {new Date(row.last_message_at).toLocaleDateString("he-IL", { dateStyle: "short" })}
+        <span className="text-xs tabular-nums text-slate-500">
+          {new Date(row.last_message_at).toLocaleDateString("he-IL", { dateStyle: "short" })}
+        </span>
+        <span className="min-w-0 flex-1 text-right">
+          <span className="flex min-w-0 items-center justify-end gap-1.5">
+            <span className={`truncate text-sm font-semibold ${past ? "text-slate-700" : "text-[#001F3F]"}`}>
+              {partnerLabel}
             </span>
-            <span className="min-w-0 flex-1 text-right">
-              <span className="flex min-w-0 items-center justify-end gap-1.5">
-                <span className={`truncate text-sm font-semibold ${past ? "text-slate-700" : "text-[#001F3F]"}`}>
-                  {partnerLabel}
-                </span>
-                {row.partner_public_id ? (
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200/80">
-                    {row.partner_public_id} ID
-                  </span>
-                ) : null}
+            {row.partner_public_id ? (
+              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200/80">
+                {row.partner_public_id} ID
               </span>
-              <span className="mt-0.5 block truncate text-xs text-slate-500">
-                <BookingScheduleText label={row.schedule_label} />
-              </span>
-              {lifecycle.label ? (
-                <span
-                  className={`mt-0.5 block text-[11px] font-medium ${
-                    cancelled ? "text-orange-800/90" : completed ? "text-slate-600" : "text-slate-500"
-                  }`}
-                >
-                  {lifecycle.label}
-                </span>
-              ) : null}
+            ) : null}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-slate-500">
+            <BookingScheduleText label={row.schedule_label} />
+          </span>
+          {lifecycle.label ? (
+            <span
+              className={`mt-0.5 block text-[11px] font-medium ${
+                cancelled ? "text-orange-800/90" : completed ? "text-slate-600" : "text-slate-500"
+              }`}
+            >
+              {lifecycle.label}
             </span>
-            <MessageCircle
-              className={`h-5 w-5 shrink-0 ${past ? "text-slate-400" : "text-[#001F3F]"}`}
-              aria-hidden
-            />
-          </Link>
-          <button
-            type="button"
-            aria-label={`מחיקת השיחה עם ${partnerLabel}`}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              onRequestDelete();
-            }}
-            className="pointer-events-none absolute left-1 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-rose-700 opacity-0 transition hover:bg-rose-50 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden />
-          </button>
-        </div>
-      </div>
-    </li>
+          ) : null}
+        </span>
+        <MessageCircle
+          className={`h-5 w-5 shrink-0 ${past ? "text-slate-400" : "text-[#001F3F]"}`}
+          aria-hidden
+        />
+      </Link>
+    </div>
   );
 }
 
@@ -311,7 +128,7 @@ function ConversationSection({
   chatHref: (bookingId: string) => string;
   emptyPartnerLabel: string;
   snapBackSignal: number;
-  onRequestDelete: (row: BookingChatInboxRow) => void;
+  onRequestDelete: (item: InboxListItem) => void;
   role: "parent" | "sitter";
   onInquiryChanged: () => void;
   onInquiryError: (message: string) => void;
@@ -328,27 +145,36 @@ function ConversationSection({
         className="space-y-2 overflow-x-hidden overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-color:rgb(148_163_184/0.45)_transparent] [scrollbar-width:thin]"
         style={{ maxHeight: chatInboxListMaxHeight() }}
       >
-        {items.map((item) =>
-          item.kind === "booking" ? (
-            <ConversationCard
+        {items.map((item) => {
+          const partnerLabel =
+            item.kind === "booking"
+              ? (item.row.partner_name ?? emptyPartnerLabel)
+              : item.row.counterpartName || (role === "sitter" ? "הורה" : "בייביסיטר");
+          return (
+            <SwipeToDeleteRow
               key={item.key}
-              row={item.row}
-              lifecycle={chatLifecycleFromInboxRow(item.row, nowMs)}
-              chatHref={chatHref}
-              emptyPartnerLabel={emptyPartnerLabel}
+              deleteLabel={`מחיקת השיחה עם ${partnerLabel}`}
               snapBackSignal={snapBackSignal}
-              onRequestDelete={() => onRequestDelete(item.row)}
-            />
-          ) : (
-            <InquiryConversationCard
-              key={item.key}
-              row={item.row}
-              role={role}
-              onCancelled={onInquiryChanged}
-              onCancelError={onInquiryError}
-            />
-          )
-        )}
+              onRequestDelete={() => onRequestDelete(item)}
+            >
+              {item.kind === "booking" ? (
+                <ConversationCard
+                  row={item.row}
+                  lifecycle={chatLifecycleFromInboxRow(item.row, nowMs)}
+                  chatHref={chatHref}
+                  emptyPartnerLabel={emptyPartnerLabel}
+                />
+              ) : (
+                <InquiryConversationCard
+                  row={item.row}
+                  role={role}
+                  onCancelled={onInquiryChanged}
+                  onCancelError={onInquiryError}
+                />
+              )}
+            </SwipeToDeleteRow>
+          );
+        })}
       </ul>
     </section>
   );
@@ -374,7 +200,7 @@ function BookingChatInbox({
   const [inquiryError, setInquiryError] = useState<string | null>(null);
   const [loadingInbox, setLoadingInbox] = useState(true);
   const [query, setQuery] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<BookingChatInboxRow | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<InboxListItem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [snapBackSignal, setSnapBackSignal] = useState(0);
@@ -435,7 +261,15 @@ function BookingChatInbox({
             .map(parseInquiryInboxPayload)
             .filter((row): row is InquiryInboxRow => Boolean(row))
         : [];
-      setInquiries(response.ok ? parsed : []);
+      const hides = response.ok
+        ? await loadInquiryChatHides(
+            supabase,
+            auth.userId,
+            parsed.map((row) => row.id)
+          )
+        : new Map<string, string>();
+      if (accountUserIdRef.current !== expectedId) return;
+      setInquiries(response.ok ? filterRowsByHide(parsed, hides, (row) => row.id, inquiryActivityAt) : []);
     } catch {
       if (accountUserIdRef.current === expectedId) setInquiries([]);
     }
@@ -454,6 +288,21 @@ function BookingChatInbox({
     if (effectiveRole !== role) return;
     void loadInbox();
   }, [authRetry.nonce, authRetry.noteSettled, effectiveRole, isLoading, loadInbox, role, signedIn, user?.id]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      void loadInbox();
+    };
+    window.addEventListener(CHAT_INCOMING_MESSAGE_EVENT, refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener(CHAT_INCOMING_MESSAGE_EVENT, refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [loadInbox]);
 
   const grouped = useMemo(() => {
     const active: InboxListItem[] = [];
@@ -515,9 +364,9 @@ function BookingChatInbox({
   );
   const noMatches = inboxSearchHasNoMatches(query, filtered.active.length + filtered.past.length);
 
-  const requestDelete = useCallback((row: BookingChatInboxRow) => {
+  const requestDelete = useCallback((item: InboxListItem) => {
     setDeleteError(null);
-    setPendingDelete(row);
+    setPendingDelete(item);
   }, []);
 
   const cancelDelete = useCallback(() => {
@@ -541,17 +390,27 @@ function BookingChatInbox({
     }
 
     setDeleteBusy(true);
-    const { error } = await hideBookingChatForUser(supabase, pendingDelete.booking_id, auth.userId);
+    const { error } =
+      pendingDelete.kind === "booking"
+        ? await hideBookingChatForUser(supabase, pendingDelete.row.booking_id, auth.userId)
+        : await hideInquiryChatForUser(supabase, pendingDelete.row.id, auth.userId);
     setDeleteBusy(false);
     if (error) {
       setDeleteError(error);
       return;
     }
 
-    const removedId = pendingDelete.booking_id;
-    setInbox((current) => current.filter((row) => row.booking_id !== removedId));
+    if (pendingDelete.kind === "booking") {
+      const removedId = pendingDelete.row.booking_id;
+      setInbox((current) => current.filter((row) => row.booking_id !== removedId));
+    } else {
+      const removedId = pendingDelete.row.id;
+      setInquiries((current) => current.filter((row) => row.id !== removedId));
+    }
     setPendingDelete(null);
     setDeleteError(null);
+    notifyChatUnreadChanged();
+    await refreshAppBadgeBestEffort(auth.userId);
   }, [deleteBusy, pendingDelete]);
 
   return (

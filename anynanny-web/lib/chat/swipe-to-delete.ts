@@ -1,11 +1,11 @@
-/** Leftward travel that opens the delete confirmation. */
+/** Rightward travel that opens the delete confirmation. */
 export const SWIPE_DELETE_THRESHOLD_PX = 80;
 
 /** Movement inside this box is a tap, not a swipe. The card does not move yet. */
 export const SWIPE_DEADZONE_PX = 12;
 
 /**
- * Claim the touch for a leftward drag before the browser's scroll gesture commits.
+ * Claim the touch for a rightward drag before the browser's scroll gesture commits.
  * This is earlier than the deadzone so a real swipe is not stolen by the page scroller.
  */
 export const SWIPE_CLAIM_PX = 8;
@@ -62,17 +62,36 @@ export function shouldClaimHorizontalTouch(dx: number, dy: number, locked: Swipe
   if (locked === "horizontal") return true;
   const absX = Math.abs(dx);
   const absY = Math.abs(dy);
-  return dx < 0 && absX > absY && absX >= SWIPE_CLAIM_PX;
+  return dx > 0 && absX > absY && absX >= SWIPE_CLAIM_PX;
 }
 
-/** Screen-left is negative clientX delta. Rightward drags do not reveal delete. */
+/** Screen-right is positive clientX delta. Leftward drags do not open delete. */
 export function swipeOffsetPx(dx: number): number {
-  if (dx >= 0) return 0;
-  return Math.max(dx, -SWIPE_MAX_DRAG_PX);
+  if (dx <= 0) return 0;
+  return Math.min(dx, SWIPE_MAX_DRAG_PX);
+}
+
+/** 0 at rest, 1 when the row has followed the finger to the drag cap. */
+export function swipeDeleteProgress(offsetPx: number): number {
+  if (offsetPx <= 0) return 0;
+  return Math.min(1, offsetPx / SWIPE_MAX_DRAG_PX);
+}
+
+/**
+ * Right-edge overlay that travels with the row's visible right corner.
+ * Width grows from the right toward the center as the finger moves right.
+ */
+export function rightEdgeOverlayStyle(offsetPx: number): { widthPercent: number; opacity: number } {
+  const progress = swipeDeleteProgress(offsetPx);
+  if (progress <= 0) return { widthPercent: 0, opacity: 0 };
+  return {
+    widthPercent: Math.round(progress * 60),
+    opacity: progress
+  };
 }
 
 export function swipeReleaseAction(dx: number): "confirm" | "snap-back" {
-  if (dx <= -SWIPE_DELETE_THRESHOLD_PX) return "confirm";
+  if (dx >= SWIPE_DELETE_THRESHOLD_PX) return "confirm";
   return "snap-back";
 }
 
