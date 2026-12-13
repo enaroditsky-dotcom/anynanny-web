@@ -2,6 +2,7 @@
 import { headers } from "next/headers";
 import { ApplicationHomePage } from "@/components/home/application-home-page";
 import { ConversionHome } from "@/components/marketing/conversion-home";
+import { MarketingCampaignModal } from "@/components/marketing/marketing-campaign-modal";
 import { MarketingHomeAuthHandoff } from "@/components/marketing/marketing-home-auth-handoff";
 import { StoryChapterHandoff } from "@/components/marketing/story-chapter-handoff";
 import {
@@ -129,6 +130,8 @@ export default async function HomePage({
           <StoryChapterHandoff />
           <ConversionHome campaignSearch={searchFromRecord(params)} />
         </MarketingHomeAuthHandoff>
+        {/* Overlay only. The homepage markup above stays mounted on www. */}
+        <MarketingCampaignModal campaignSearch={searchFromRecord(params)} />
       </>
     );
   }
