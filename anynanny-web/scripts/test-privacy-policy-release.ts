@@ -9,10 +9,19 @@ import {
   acceptedPrivacyDocVersion,
   isPrivacyPolicyV12InForce,
   isPrivacyPolicyV13InForce,
+  isPrivacyPolicyV14InForce,
   privacyPolicyMetadataDescription,
   PRIVACY_POLICY_RELEASE,
-  PRIVACY_POLICY_V13_RELEASE
+  PRIVACY_POLICY_V13_RELEASE,
+  PRIVACY_POLICY_V14_RELEASE
 } from "../lib/legal/privacy-release";
+import { shouldShowPrivacyPolicyV14Notice } from "../lib/legal/privacy-policy-notice";
+import {
+  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT,
+  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14,
+  SITTER_PHONE_DISCLOSURE_COPY,
+  SITTER_PHONE_DISCLOSURE_COPY_V14
+} from "../lib/legal/inquiry-phone-disclosure";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 function read(relativePath: string): string {
@@ -79,5 +88,38 @@ assert.match(read("lib/legal/privacy-policy-notice.ts"), /anynanny\.privacy-v13-
 assert.match(notice, /shouldShowPrivacyPolicyV13Notice/);
 assert.match(notice, /אינה הסכמה חדשה/);
 assert.match(shell, /PrivacyPolicyUpdateNotice/);
+
+assert.equal(PRIVACY_POLICY_V14_RELEASE.published, false);
+assert.equal(PRIVACY_POLICY_V14_RELEASE.publicationDateLabel, null);
+assert.equal(isPrivacyPolicyV14InForce(), false);
+assert.equal(acceptedPrivacyDocVersion(), "1.3");
+assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: false, privacyVersion: "1.3" }), false);
+assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: true, privacyVersion: "1.3" }), true);
+assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: true, privacyVersion: "1.4" }), false);
+assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT, /72 שעות|לכל הבייביסיטריות/);
+assert.doesNotMatch(SITTER_PHONE_DISCLOSURE_COPY, /72 שעות|לכל הבייביסיטריות/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /פנייה אחת לכל הבייביסיטריות/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /נכללה בפועל בנמענות/);
+assert.match(
+  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14,
+  /במסגרת פנייה כזו, לא יימסר להורה מספר הטלפון של בייביסיטרית שלא נכללה בפועל ברשימת הנמענות המורשות/
+);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /בייביסיטרית שנחסמה/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /חשבון מושעה/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /זהות מאומתת/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /מסירה מיידית מותרת לאותו הורה ולאותה בייביסיטר במועד הצגת המספר/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה פותחת מחדש מסירה שנסגרה/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /תחילת המשמרת המבוקשת ו־72 שעות/);
+assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה מוסרת מספר לבייביסיטרית/);
+assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /תחילת המשמרת המבוקשת ו־72 שעות/);
+assert.match(
+  SITTER_PHONE_DISCLOSURE_COPY_V14,
+  /לפני שליחת פנייה מזכה, ההורה רואה מספר ממוסך\. לאחר פקיעת הרשאת החשיפה, המספר חוזר להיות ממוסך, אלא אם קיימת הרשאת חשיפה תקפה אחרת/
+);
+assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /מסירה מיידית מותרת במועד שבו ההורה מבקש לראות את המספר/);
+assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /מספר שכבר הוצג נשאר אצל ההורה/);
+assert.doesNotMatch(SITTER_PHONE_DISCLOSURE_COPY_V14, /עד אז ההורה רואה מספר ממוסך/);
+assert.match(read("components/legal/privacy-policy-document.tsx"), /אינה בתוקף עד פרסומה/);
+assert.match(read("components/sitter/sitter-personal-area.tsx"), /isPrivacyPolicyV14InForce/);
 
 console.log("Privacy Policy release checks passed.");

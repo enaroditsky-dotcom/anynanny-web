@@ -43,7 +43,9 @@ export const OPERATIONAL_CARD_NOTIFICATION_KINDS = [
   "shift_end_reminder",
   "missed_shift_clarification",
   "admin_broadcast",
-  "introductory_inquiry"
+  "introductory_inquiry",
+  "search_broadcast",
+  "search_broadcast_response"
 ] as const satisfies readonly CanonicalNotificationKind[];
 
 export const GLOBAL_OPERATIONAL_NOTIFICATION_KINDS = [
@@ -104,7 +106,9 @@ const OPERATIONAL_FALLBACK_TITLE: Record<OperationalCardNotificationKind, string
   shift_end_reminder: "המשמרת מסתיימת בעוד 30 דקות",
   missed_shift_clarification: "המשמרת לא התקיימה",
   admin_broadcast: "הודעת מערכת",
-  introductory_inquiry: "פניית היכרות"
+  introductory_inquiry: "פניית היכרות",
+  search_broadcast: "פנייה מחיפוש",
+  search_broadcast_response: "עדכון לפנייה מחיפוש"
 };
 
 export function isCoordinationNotificationKind(value: string): value is CoordinationNotificationKind {
@@ -198,6 +202,8 @@ export function operationalCardActionLabel(
     return label || "לפרטים";
   }
   if (kind === "introductory_inquiry") return "פתיחת השיחה";
+  if (kind === "search_broadcast") return "ללוח";
+  if (kind === "search_broadcast_response") return "להמשך תיאום";
   if (kind === "payment_received") return "לארנק";
   if (
     kind === "manual_payment_confirmed" ||
@@ -346,6 +352,7 @@ export function shouldAutoDismissOperationalPopup(args: {
   payload?: CanonicalNotificationPayload | null;
 }): boolean {
   if (isAdminBroadcastNotificationKind(args.kind)) return false;
+  if (args.kind === "search_broadcast") return false;
   if (isOpenIntroductoryInquiryNotification(args)) return false;
   return true;
 }

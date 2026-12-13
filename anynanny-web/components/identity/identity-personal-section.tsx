@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { IdentityVerificationForm } from "@/components/identity/identity-verification-form";
 import { IdentityShieldMark, VerifiedUserBadge } from "@/components/identity/verified-user-badge";
@@ -16,6 +17,11 @@ import {
   type IdentityVerificationRecord
 } from "@/lib/identity/identity-verification";
 import { PARENT_IDENTITY_VERIFICATION_QUERY } from "@/lib/trust/request-recipient-filters";
+import {
+  SEARCH_BROADCAST_BACK_CTA,
+  searchBroadcastReturnPath
+} from "@/lib/broadcast/search-broadcast-rules";
+import { resolveIdentityVerificationNext } from "@/lib/identity/verification-next";
 
 type IdentityPersonalSectionProps = {
   role: "parent" | "sitter";
@@ -27,6 +33,7 @@ export function IdentityPersonalSection({ role, userId }: IdentityPersonalSectio
   const [record, setRecord] = useState<IdentityVerificationRecord>(EMPTY_IDENTITY_VERIFICATION);
   const [missingSchema, setMissingSchema] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [searchReturnPath, setSearchReturnPath] = useState<string | null>(null);
   const autoOpenedVerification = useRef(false);
 
   const load = useCallback(async () => {
@@ -51,8 +58,9 @@ export function IdentityPersonalSection({ role, userId }: IdentityPersonalSectio
   }, [load]);
 
   useEffect(() => {
-    if (autoOpenedVerification.current || loading || !userId || role !== "parent") return;
     const params = new URLSearchParams(window.location.search);
+    setSearchReturnPath(searchBroadcastReturnPath(params.get("next")));
+    if (autoOpenedVerification.current || loading || !userId || role !== "parent") return;
     if (params.get(PARENT_IDENTITY_VERIFICATION_QUERY) !== "1") return;
     autoOpenedVerification.current = true;
     setFormOpen(true);
@@ -130,13 +138,23 @@ export function IdentityPersonalSection({ role, userId }: IdentityPersonalSectio
             )}
           </div>
         )}
+        {searchReturnPath ? (
+          <p className="pt-2 text-right">
+            <Link href={searchReturnPath} className="text-sm font-semibold text-[#001F3F] underline">
+              {SEARCH_BROADCAST_BACK_CTA}
+            </Link>
+          </p>
+        ) : null}
       </PersonalAreaSection>
 
       <IdentityVerificationForm
         open={formOpen}
         role={role}
         initialIdNumber={record.idNumber}
-        nextPath={role === "sitter" ? "/sitter/profile" : "/parent/profile"}
+        nextPath={resolveIdentityVerificationNext(
+          role,
+          searchReturnPath ?? (role === "sitter" ? "/sitter/profile" : "/parent/profile")
+        )}
         onClose={() => setFormOpen(false)}
         onSaved={(next) => {
           setRecord(next);

@@ -27,6 +27,8 @@ export const CANONICAL_NOTIFICATION_KINDS = [
   "admin_broadcast",
   "favorite_sitter_added",
   "introductory_inquiry",
+  "search_broadcast",
+  "search_broadcast_response",
 ] as const;
 
 export type CanonicalNotificationKind =
@@ -100,10 +102,17 @@ export function notificationDedupeKey(
     resolvedAt?: string | null;
     favoriteId?: string | null;
     inquiryId?: string | null;
+    sitterId?: string | null;
   }
 ): string | null {
   if (kind === "chat_message") return ids.messageId?.trim() || null;
-  if (kind === "broadcast_alert" || kind === "admin_broadcast") {
+  if (kind === "search_broadcast_response") {
+    const broadcastId = ids.broadcastId?.trim() || "";
+    const sitterId = ids.sitterId?.trim() || "";
+    if (!broadcastId || !sitterId) return null;
+    return `${broadcastId}:${sitterId}`;
+  }
+  if (kind === "broadcast_alert" || kind === "admin_broadcast" || kind === "search_broadcast") {
     return ids.broadcastId?.trim() || null;
   }
 
@@ -155,7 +164,14 @@ export function notificationHrefForKind(
   if (kind === "manual_payment_confirmed" || kind === "manual_payment_denied") {
     return "/parent/dashboard";
   }
-  if (kind === "broadcast_alert") return "/sitter/dashboard";
+  if (kind === "broadcast_alert" || kind === "search_broadcast") return "/sitter/dashboard";
+  if (kind === "search_broadcast_response") {
+    const sitterId = String(payload.sitter_id ?? "").trim();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sitterId)) {
+      return `/parent/sitter/${sitterId}`;
+    }
+    return "/parent/dashboard";
+  }
   if (kind === "admin_broadcast") {
     const questionId = broadcastQuestionIdFromPayload(payload);
     if (questionId) return broadcastQuestionHref(questionId);

@@ -12,35 +12,17 @@ import {
 } from "@/lib/identity/identity-verification-consent";
 import type { IdentityVerificationRole } from "@/lib/identity/identity-verification";
 import { getSupabaseServiceRoleClient } from "@/lib/supabase/admin";
+import { resolveIdentityVerificationNext } from "@/lib/identity/verification-next";
 import { createServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const ALLOWED_NEXT = new Set([
-  "/parent/profile",
-  "/parent/dashboard",
-  "/parent/onboarding",
-  "/sitter/profile",
-  "/sitter/dashboard",
-  "/sitter/onboarding"
-]);
 
 type Body = {
   role?: IdentityVerificationRole;
   next?: string;
   consent?: unknown;
 };
-
-function defaultNext(role: IdentityVerificationRole): string {
-  return role === "sitter" ? "/sitter/profile" : "/parent/profile";
-}
-
-function sanitizeNext(role: IdentityVerificationRole, raw: string | undefined): string {
-  const value = String(raw ?? "").trim();
-  if (ALLOWED_NEXT.has(value)) return value;
-  return defaultNext(role);
-}
 
 export async function POST(request: Request) {
   const apiKey = readDiditApiKey();
@@ -76,7 +58,7 @@ export async function POST(request: Request) {
     );
   }
   const consentMetadata = identityVerificationConsentMetadata(new Date().toISOString());
-  const next = sanitizeNext(role, body.next);
+  const next = resolveIdentityVerificationNext(role, body.next);
   const returnPath = `/verify/done?role=${encodeURIComponent(role)}&next=${encodeURIComponent(next)}`;
 
   let callback: string;

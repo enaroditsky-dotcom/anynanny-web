@@ -2,34 +2,16 @@ import { NextResponse } from "next/server";
 import { resolveCheckoutRedirectUrl } from "@/lib/billing/checkout-redirect-url";
 import { startHypIdentityVerification } from "@/lib/identity/hyp-identity-flow";
 import type { IdentityVerificationRole } from "@/lib/identity/identity-verification";
+import { resolveIdentityVerificationNext } from "@/lib/identity/verification-next";
 import { createServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ALLOWED_NEXT = new Set([
-  "/parent/profile",
-  "/parent/dashboard",
-  "/parent/onboarding",
-  "/sitter/profile",
-  "/sitter/dashboard",
-  "/sitter/onboarding"
-]);
-
 type Body = {
   role?: IdentityVerificationRole;
   next?: string;
 };
-
-function defaultNext(role: IdentityVerificationRole): string {
-  return role === "sitter" ? "/sitter/profile" : "/parent/profile";
-}
-
-function sanitizeNext(role: IdentityVerificationRole, raw: string | undefined): string {
-  const value = String(raw ?? "").trim();
-  if (ALLOWED_NEXT.has(value)) return value;
-  return defaultNext(role);
-}
 
 export async function POST(request: Request) {
   const supabase = await createServerClient();
@@ -52,7 +34,7 @@ export async function POST(request: Request) {
   }
 
   const role: IdentityVerificationRole = body.role === "sitter" ? "sitter" : "parent";
-  const next = sanitizeNext(role, body.next);
+  const next = resolveIdentityVerificationNext(role, body.next);
   const returnPath = `/identity/verification/return?role=${encodeURIComponent(role)}&next=${encodeURIComponent(next)}`;
 
   let successUrl: string;

@@ -74,6 +74,7 @@ import {
 } from "@/lib/notifications/operational-card-routes";
 import { INQUIRY_VIEWED_EVENT } from "@/lib/inquiries/messages";
 import { markNotificationsReadBestEffort } from "@/lib/notifications/read-state";
+import { SearchBroadcastResponseActions } from "@/components/sitter/search-broadcast-response-actions";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { removeRealtimeChannel, subscribePostgresChanges } from "@/lib/supabase/subscribe-postgres-changes";
 
@@ -694,13 +695,20 @@ export function GlobalCoordinationNotifications() {
                           פתח צ׳אט
                         </button>
                       ) : null}
-                      <button
-                        type="button"
-                        className="inline-flex min-h-11 items-center rounded-xl bg-[#001F3F] px-3 text-[12px] font-bold text-white"
-                        onClick={() => void openHref(item, bookingHref)}
-                      >
-                        {operationalCardActionLabel(item.kind, item.payload)}
-                      </button>
+                      {item.kind === "search_broadcast" && role === "sitter" && item.payload.broadcast_id ? (
+                        <SearchBroadcastResponseActions
+                          broadcastId={String(item.payload.broadcast_id)}
+                          onDone={() => dismissPopup(item.id, { markRead: true, kind: item.kind, dedupeKey: item.dedupe_key })}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          className="inline-flex min-h-11 items-center rounded-xl bg-[#001F3F] px-3 text-[12px] font-bold text-white"
+                          onClick={() => void openHref(item, bookingHref)}
+                        >
+                          {operationalCardActionLabel(item.kind, item.payload)}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

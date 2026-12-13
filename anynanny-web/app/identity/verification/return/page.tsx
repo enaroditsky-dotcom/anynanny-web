@@ -4,21 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Suspense } from "react";
-
-const ALLOWED_NEXT = new Set([
-  "/parent/profile",
-  "/parent/dashboard",
-  "/parent/onboarding",
-  "/sitter/profile",
-  "/sitter/dashboard",
-  "/sitter/onboarding"
-]);
-
-function sanitizeNext(role: string, raw: string | null): string {
-  const value = String(raw ?? "").trim();
-  if (ALLOWED_NEXT.has(value)) return value;
-  return role === "sitter" ? "/sitter/profile" : "/parent/profile";
-}
+import { resolveIdentityVerificationNext } from "@/lib/identity/verification-next";
 
 function IdentityVerificationReturnInner() {
   const router = useRouter();
@@ -31,7 +17,7 @@ function IdentityVerificationReturnInner() {
     started.current = true;
 
     const role = searchParams.get("role") === "sitter" ? "sitter" : "parent";
-    const next = sanitizeNext(role, searchParams.get("next"));
+    const next = resolveIdentityVerificationNext(role, searchParams.get("next"));
     const cancelled = searchParams.get("cancelled") === "1";
 
     void (async () => {

@@ -27,6 +27,8 @@ const KIND_BODY: Record<string, string> = {
   booking_rejected: "עודכן סטטוס בקשת המשמרת",
   chat_message: "התקבלה הודעה חדשה ב-AnyNanny",
   broadcast_alert: "AnyNanny Now חדש באזור שלך",
+  search_broadcast: "יש פנייה חדשה ממשפחה שחיפשה בייביסיטר",
+  search_broadcast_response: "יש עדכון על פנייה מחיפוש",
   booking_cancellation_requested: "התקבלה בקשת ביטול למשמרת",
   booking_cancellation_approved: "עודכן סטטוס ביטול המשמרת",
   payment_required: "ממתין לך תשלום עבור המשמרת",
