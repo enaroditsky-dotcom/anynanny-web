@@ -101,7 +101,11 @@ import {
   type SitterLanguage,
   type SitterProfileRow
 } from "@/lib/sitter/sitter-profile";
-import { SITTER_PHONE_DISCLOSURE_COPY } from "@/lib/legal/inquiry-phone-disclosure";
+import {
+  SITTER_PHONE_DISCLOSURE_COPY,
+  SITTER_PHONE_DISCLOSURE_COPY_V14
+} from "@/lib/legal/inquiry-phone-disclosure";
+import { isPrivacyPolicyV14InForce } from "@/lib/legal/privacy-release";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   formatContactPhoneDisplay,
@@ -803,7 +807,9 @@ export function SitterPersonalArea({ userId }: Props) {
           dir="ltr"
           actionLabel={form.phone || authPhone ? "שינוי" : "הוספת מספר"}
         />
-        <p className="px-1 text-right text-xs leading-relaxed text-slate-600">{SITTER_PHONE_DISCLOSURE_COPY}</p>
+        <p className="px-1 text-right text-xs leading-relaxed text-slate-600">
+          {isPrivacyPolicyV14InForce() ? SITTER_PHONE_DISCLOSURE_COPY_V14 : SITTER_PHONE_DISCLOSURE_COPY}
+        </p>
         <PersonalStaticRow
           label="תעודת זהות"
           value={form.id_number}

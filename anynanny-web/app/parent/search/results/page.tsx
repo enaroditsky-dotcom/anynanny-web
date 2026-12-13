@@ -5,18 +5,22 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { AuthRetryStatus } from "@/lib/auth/use-online-retry-nonce";
+import { SearchBroadcastCard } from "@/components/parent/search-broadcast-card";
+import { SEARCH_BROADCAST_RESULTS_ANCHOR } from "@/lib/broadcast/search-broadcast-rules";
 import { PublicSitterSearchCardLink } from "@/components/sitter/public-sitter-search-card";
 import type { PublicSitterSearchCard } from "@/lib/sitter/sitter-profile";
 import {
   isSerialTargetedSearch,
   normalizeParentSearchFilters,
   parentSearchFiltersPath,
+  parentSearchResultsPath,
   parseFiltersFromSearchParams
 } from "@/lib/sitter/parent-search-filters";
 import { validateParentSearchCriteria } from "@/lib/sitter/parent-search-validation";
 import { runParentSitterSearch } from "@/lib/sitter/parent-sitter-search";
 import { applyFavoritesOnlyFilter, parentFavoritesSearchEmptyMessage } from "@/lib/favorites/parent-favorite-rules";
 import { listParentFavoriteSitterIds } from "@/lib/favorites/parent-favorites";
+import { CONTACT_PHONES_BATCH_LIMIT } from "@/lib/inquiries/contact-phone-batch";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { BOOKINGS_TABLE } from "@/lib/bookings/constants";
 import { relevantInquiryStatusForSitter } from "@/lib/inquiries/messages";
@@ -55,35 +59,41 @@ function ParentSearchResultsInner() {
 
   const loadedKeyRef = useRef<string | null>(null);
   const sittersRef = useRef<PublicSitterSearchCard[]>([]);
+  const phoneLoadSeq = useRef(0);
   sittersRef.current = sitters;
 
-  const loadGrantedPhones = useCallback(async (cards: PublicSitterSearchCard[]) => {
+  const loadGrantedPhones = useCallback(async (cards: PublicSitterSearchCard[]): Promise<number> => {
+    const seq = ++phoneLoadSeq.current;
     const sitterIds = cards.map((card) => card.id).filter((id) => id.trim().length > 0);
     if (sitterIds.length === 0) {
+      if (seq !== phoneLoadSeq.current) return 0;
       setGrantedPhones({});
       setPhoneContextBySitter({});
-      return;
+      return 0;
     }
+    const next: Record<string, string> = {};
     try {
-      const response = await fetch("/api/parent/contact-phones", {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sitterIds })
-      });
-      const json = (await response.json().catch(() => null)) as { phones?: Record<string, unknown> } | null;
-      if (!response.ok || !json?.phones || typeof json.phones !== "object") {
-        setGrantedPhones({});
-      } else {
-        const next: Record<string, string> = {};
+      for (let offset = 0; offset < sitterIds.length; offset += CONTACT_PHONES_BATCH_LIMIT) {
+        const batch = sitterIds.slice(offset, offset + CONTACT_PHONES_BATCH_LIMIT);
+        const response = await fetch("/api/parent/contact-phones", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sitterIds: batch })
+        });
+        const json = (await response.json().catch(() => null)) as { phones?: Record<string, unknown> } | null;
+        if (seq !== phoneLoadSeq.current) return 0;
+        if (!response.ok || !json?.phones || typeof json.phones !== "object") continue;
         for (const [id, phone] of Object.entries(json.phones)) {
           if (typeof phone === "string" && phone.trim()) next[id] = phone;
         }
-        setGrantedPhones(next);
       }
+      if (seq !== phoneLoadSeq.current) return 0;
+      setGrantedPhones(next);
     } catch {
-      setGrantedPhones({});
+      if (seq !== phoneLoadSeq.current) return 0;
+      setGrantedPhones(next);
     }
 
     const context: Record<string, SitterPhoneLockContext> = {};
@@ -116,6 +126,7 @@ function ParentSearchResultsInner() {
         if (id) pendingIds.add(id);
       }
     }
+    if (seq !== phoneLoadSeq.current) return 0;
     for (const id of sitterIds) {
       const inquiryStatus = relevantInquiryStatusForSitter(inquiryRows, id);
       context[id] = {
@@ -124,6 +135,7 @@ function ParentSearchResultsInner() {
       };
     }
     setPhoneContextBySitter(context);
+    return Object.keys(next).length;
   }, [user?.id]);
 
   useEffect(() => {
@@ -225,6 +237,7 @@ function ParentSearchResultsInner() {
 
   const authSettled = !isLoading;
   const showContent = authSettled && signedIn && effectiveRole === "parent";
+  const broadcastFilters = criteria.ok ? criteria.filters : null;
   const serialLookupActive = isSerialTargetedSearch(normalizeParentSearchFilters(filters));
   const visibleSearchError = criteria.ok && serialLookupActive ? null : searchError;
 
@@ -308,6 +321,20 @@ function ParentSearchResultsInner() {
                 </p>
               ) : null}
 
+              {broadcastFilters && sitters.length > 0 ? (
+                <SearchBroadcastCard
+                  key={searchKey}
+                  filters={broadcastFilters}
+                  returnPath={parentSearchResultsPath(broadcastFilters)}
+                  onSent={async () => {
+                    if (!broadcastFilters) return 0;
+                    router.replace(parentSearchResultsPath(broadcastFilters));
+                    return loadGrantedPhones(sittersRef.current);
+                  }}
+                />
+              ) : null}
+
+              <div id={SEARCH_BROADCAST_RESULTS_ANCHOR}>
               {sitters.map((s) => (
                 <PublicSitterSearchCardLink
                   key={s.id}
@@ -317,6 +344,7 @@ function ParentSearchResultsInner() {
                   phoneContext={phoneContextBySitter[s.id]}
                 />
               ))}
+              </div>
             </section>
           )}
         </>

@@ -96,7 +96,9 @@ assert.deepEqual(
     "manual_payment_resolved_reported",
     "admin_broadcast",
     "favorite_sitter_added",
-    "introductory_inquiry"
+    "introductory_inquiry",
+    "search_broadcast",
+    "search_broadcast_response"
   ]
 );
 assert.equal(isCanonicalNotificationKind("admin_broadcast"), true);

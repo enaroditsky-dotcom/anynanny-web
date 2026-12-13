@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { CONTACT_PHONES_BATCH_LIMIT } from "@/lib/inquiries/contact-phone-batch";
 import { formatContactPhoneDisplay } from "@/lib/profile/contact-phone";
 import { requireInquiryRole, revealGrantedPhone } from "@/lib/inquiries/server";
 
-const MAX_SITTER_IDS = 40;
+const MAX_SITTER_IDS = CONTACT_PHONES_BATCH_LIMIT;
 const SITTER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {

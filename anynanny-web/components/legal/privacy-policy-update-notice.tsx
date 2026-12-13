@@ -6,20 +6,28 @@ import { useAuth } from "@/components/auth-provider";
 import {
   PRIVACY_V12_NOTICE_DISMISSED_KEY,
   PRIVACY_V13_NOTICE_DISMISSED_KEY,
+  PRIVACY_V14_NOTICE_DISMISSED_KEY,
   shouldShowPrivacyPolicyV12Notice,
-  shouldShowPrivacyPolicyV13Notice
+  shouldShowPrivacyPolicyV13Notice,
+  shouldShowPrivacyPolicyV14Notice
 } from "@/lib/legal/privacy-policy-notice";
-import { isPrivacyPolicyV12InForce, isPrivacyPolicyV13InForce } from "@/lib/legal/privacy-release";
+import {
+  isPrivacyPolicyV12InForce,
+  isPrivacyPolicyV13InForce,
+  isPrivacyPolicyV14InForce
+} from "@/lib/legal/privacy-release";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PROFILES_TABLE } from "@/lib/supabase/profiles";
 
-function noticeStorageKey(version13: boolean): string {
-  return version13 ? PRIVACY_V13_NOTICE_DISMISSED_KEY : PRIVACY_V12_NOTICE_DISMISSED_KEY;
+function noticeStorageKey(version: "1.2" | "1.3" | "1.4"): string {
+  if (version === "1.4") return PRIVACY_V14_NOTICE_DISMISSED_KEY;
+  if (version === "1.3") return PRIVACY_V13_NOTICE_DISMISSED_KEY;
+  return PRIVACY_V12_NOTICE_DISMISSED_KEY;
 }
 
-function noticeDismissed(version13: boolean): boolean {
+function noticeDismissed(version: "1.2" | "1.3" | "1.4"): boolean {
   try {
-    return window.localStorage.getItem(noticeStorageKey(version13)) === "1";
+    return window.localStorage.getItem(noticeStorageKey(version)) === "1";
   } catch {
     return false;
   }
@@ -30,8 +38,10 @@ function noticeDismissed(version13: boolean): boolean {
  * Inactive until v1.2 is published. Dismissal is local and is not consent.
  */
 export function PrivacyPolicyUpdateNotice() {
+  const v14InForce = isPrivacyPolicyV14InForce();
   const v13InForce = isPrivacyPolicyV13InForce();
-  const inForce = v13InForce || isPrivacyPolicyV12InForce();
+  const inForce = v14InForce || v13InForce || isPrivacyPolicyV12InForce();
+  const activeNotice: "1.2" | "1.3" | "1.4" = v14InForce ? "1.4" : v13InForce ? "1.3" : "1.2";
   const { signedIn, user, isLoading } = useAuth();
   const [visible, setVisible] = useState(false);
 
@@ -61,19 +71,21 @@ export function PrivacyPolicyUpdateNotice() {
         authenticated: true,
         privacyAcceptedAt: row.privacy_accepted_at ?? null,
         privacyVersion: row.privacy_version ?? null,
-        dismissed: noticeDismissed(v13InForce)
+        dismissed: noticeDismissed(activeNotice)
       };
       setVisible(
-        v13InForce
-          ? shouldShowPrivacyPolicyV13Notice(noticeInput)
-          : shouldShowPrivacyPolicyV12Notice(noticeInput)
+        activeNotice === "1.4"
+          ? shouldShowPrivacyPolicyV14Notice(noticeInput)
+          : activeNotice === "1.3"
+            ? shouldShowPrivacyPolicyV13Notice(noticeInput)
+            : shouldShowPrivacyPolicyV12Notice(noticeInput)
       );
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [inForce, isLoading, signedIn, user?.id, v13InForce]);
+  }, [activeNotice, inForce, isLoading, signedIn, user?.id]);
 
   if (!inForce || !visible) return null;
 
@@ -83,7 +95,11 @@ export function PrivacyPolicyUpdateNotice() {
       role="status"
     >
       <p className="font-bold">
-        {v13InForce ? "מדיניות הפרטיות עודכנה לגרסה 1.3" : "מדיניות הפרטיות עודכנה לגרסה 1.2"}
+        {activeNotice === "1.4"
+          ? "מדיניות הפרטיות עודכנה לגרסה 1.4"
+          : activeNotice === "1.3"
+            ? "מדיניות הפרטיות עודכנה לגרסה 1.3"
+            : "מדיניות הפרטיות עודכנה לגרסה 1.2"}
       </p>
       <p className="mt-1 leading-relaxed text-slate-600">
         אפשר לקרוא את הגרסה המפורסמת בעמוד{" "}
@@ -91,9 +107,11 @@ export function PrivacyPolicyUpdateNotice() {
           מדיניות הפרטיות
         </Link>
         .
-        {v13InForce
-          ? " גרסה 1.3 מתארת מסירת מספר הטלפון ליצירת קשר מיד אחרי פניית היכרות או בקשת משמרת, ושיחה בפניית היכרות גם בלי הזמנה."
-          : null}{" "}
+        {activeNotice === "1.4"
+          ? " גרסה 1.4 מתארת פנייה אישית או פנייה לכל הבייביסיטריות שעונות לחיפוש, ומסירת הטלפון להורה רק כאשר מסירה מיידית מותרת לנמענת מורשית, עד תחילת המשמרת או 72 שעות, המוקדם מביניהם."
+          : activeNotice === "1.3"
+            ? " גרסה 1.3 מתארת מסירת מספר הטלפון ליצירת קשר מיד אחרי פניית היכרות או בקשת משמרת, ושיחה בפניית היכרות גם בלי הזמנה."
+            : null}{" "}
         סגירת ההודעה אינה הסכמה חדשה ואינה משנה אישור קודם.
       </p>
       <button
@@ -101,7 +119,7 @@ export function PrivacyPolicyUpdateNotice() {
         className="mt-2 min-h-11 rounded-xl px-3 text-sm font-bold text-[#001F3F] underline"
         onClick={() => {
           try {
-            window.localStorage.setItem(noticeStorageKey(v13InForce), "1");
+            window.localStorage.setItem(noticeStorageKey(activeNotice), "1");
           } catch {
             // Hiding the notice still does not write an acceptance.
           }

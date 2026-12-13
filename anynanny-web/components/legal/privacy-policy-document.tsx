@@ -2,16 +2,21 @@ import { ANYNANNY_SUPPORT_EMAIL } from "@/lib/legal/contact";
 import { PRIVACY_DOC_VERSION } from "@/lib/legal/acceptance";
 import {
   INQUIRY_MESSAGE_POLICY_TEXT,
-  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT
+  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT,
+  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14
 } from "@/lib/legal/inquiry-phone-disclosure";
 import {
   isPrivacyPolicyV12InForce,
   isPrivacyPolicyV13InForce,
+  isPrivacyPolicyV14InForce,
   PRIVACY_POLICY_PREPARATION_DATE_LABEL,
   PRIVACY_POLICY_RELEASE,
   PRIVACY_POLICY_V13_PREPARATION_DATE_LABEL,
   PRIVACY_POLICY_V13_RELEASE,
-  PRIVACY_POLICY_V13_VERSION
+  PRIVACY_POLICY_V13_VERSION,
+  PRIVACY_POLICY_V14_PREPARATION_DATE_LABEL,
+  PRIVACY_POLICY_V14_RELEASE,
+  PRIVACY_POLICY_V14_VERSION
 } from "@/lib/legal/privacy-release";
 import { LegalBulletList, LegalParagraph } from "@/components/legal/legal-text";
 
@@ -557,10 +562,19 @@ export function PrivacyPolicyDocument() {
       <header className="space-y-2 border-b border-navy-header/10 pb-6">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">AnyNanny</p>
         <h1 className="text-2xl font-bold text-navy-header">מדיניות הפרטיות של AnyNanny</h1>
-        {isPrivacyPolicyV13InForce() ? (
+        {isPrivacyPolicyV14InForce() ? (
           <p className="text-sm text-slate-600">
-            גרסה {PRIVACY_POLICY_V13_VERSION} · מועד פרסום: {PRIVACY_POLICY_V13_RELEASE.publicationDateLabel}
+            גרסה {PRIVACY_POLICY_V14_VERSION} · מועד פרסום: {PRIVACY_POLICY_V14_RELEASE.publicationDateLabel}
           </p>
+        ) : isPrivacyPolicyV13InForce() ? (
+          <>
+            <p className="text-sm text-slate-600">
+              גרסה {PRIVACY_POLICY_V13_VERSION} · מועד פרסום: {PRIVACY_POLICY_V13_RELEASE.publicationDateLabel}
+            </p>
+            <p className="text-sm text-slate-600">
+              גרסה {PRIVACY_POLICY_V14_VERSION} הוכנה ב־{PRIVACY_POLICY_V14_PREPARATION_DATE_LABEL} ואינה בתוקף עד פרסומה. אישור שכבר נרשם נשמר.
+            </p>
+          </>
         ) : isPrivacyPolicyV12InForce() ? (
           <>
             <p className="text-sm text-slate-600">
@@ -594,12 +608,18 @@ export function PrivacyPolicyDocument() {
       </section>
 
       {SECTIONS.map((section) => {
+        const v14InForce = isPrivacyPolicyV14InForce();
         const v13InForce = isPrivacyPolicyV13InForce();
         let blocks = section.blocks;
-        if (section.id === "other-users" && v13InForce) {
+        if (section.id === "other-users" && (v14InForce || v13InForce)) {
           blocks = [
             ...blocks,
-            { type: "p" as const, text: INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT },
+            {
+              type: "p" as const,
+              text: v14InForce
+                ? INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14
+                : INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT
+            },
             { type: "p" as const, text: INQUIRY_MESSAGE_POLICY_TEXT }
           ];
         }
@@ -611,6 +631,12 @@ export function PrivacyPolicyDocument() {
               text: v13InForce
                 ? `גרסה 1.3 פורסמה ב־${PRIVACY_POLICY_V13_RELEASE.publicationDateLabel}. פרסום גרסה 1.3 אינו מוחק ואינו מחליף אישור שכבר נרשם.`
                 : `גרסה ${PRIVACY_POLICY_V13_VERSION} הוכנה ב־${PRIVACY_POLICY_V13_PREPARATION_DATE_LABEL} ואינה בתוקף עד פרסומה. פרסום גרסה 1.3 אינו מוחק ואינו מחליף אישור שכבר נרשם.`
+            },
+            {
+              type: "p" as const,
+              text: v14InForce
+                ? `גרסה 1.4 פורסמה ב־${PRIVACY_POLICY_V14_RELEASE.publicationDateLabel}. פרסום גרסה 1.4 אינו מוחק ואינו מחליף את נוסח גרסה 1.3 שכבר פורסם, ואינו מוחק ואינו מחליף אישור שכבר נרשם.`
+                : `גרסה ${PRIVACY_POLICY_V14_VERSION} הוכנה ב־${PRIVACY_POLICY_V14_PREPARATION_DATE_LABEL} ואינה בתוקף עד פרסומה. פרסום גרסה 1.4 אינו מוחק ואינו מחליף את נוסח גרסה 1.3 שכבר פורסם, ואינו מוחק ואינו מחליף אישור שכבר נרשם.`
             }
           ];
         }
