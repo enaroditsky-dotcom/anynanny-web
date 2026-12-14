@@ -1,6 +1,6 @@
 /**
- * Executes the search-broadcast phone grant against in-process Postgres.
- * Does not apply migrations to a remote database and does not touch Production.
+ * A search broadcast is not a phone grant. The Production phone function
+ * stays the one from the inquiry migration. Does not touch Production.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,9 +33,9 @@ const disclosureSql = slice(
 );
 
 const grantSql = slice(
-  read("supabase/migrations/20261213153000_search_broadcast.sql"),
-  "create or replace function public.contact_phone_access_state",
-  "comment on function public.contact_phone_access_state"
+  read("supabase/migrations/20261206180000_inquiry_cancel_cooldown_and_immediate_phone.sql"),
+  "create or replace function public.contact_phone_access_state(p_sitter_id uuid)",
+  "create or replace function public.submit_introductory_inquiry"
 );
 
 const fixture = `
@@ -140,45 +140,21 @@ async function main(): Promise<void> {
     await setMode("on");
     await addBroadcast("now() + interval '2 hours'");
     let current = await state();
-    assert.equal(current.granted, true);
-    assert.equal(current.reason, "search_broadcast");
+    assert.equal(current.granted, false);
+    assert.equal(current.reason, "none");
 
     await setMode("off");
     current = await state();
     assert.equal(current.granted, false);
     assert.equal(current.reason, "none");
 
-    await setMode("on");
-    current = await state();
-    assert.equal(current.reason, "search_broadcast");
-
-    await db.exec(
-      `update public.search_broadcasts set expires_at = now() - interval '1 minute' where id = '${broadcast}'`
-    );
-    current = await state();
-    assert.equal(current.granted, false);
-    assert.equal(current.reason, "none");
-
-    await clearGrants();
     await setMode("test");
-    await addBroadcast("now() + interval '2 hours'");
-    current = await state();
-    assert.equal(current.granted, false);
-    assert.equal(current.reason, "none");
-
     await db.exec(`
       insert into public.phone_disclosure_test_participants (user_id) values ('${parent}'), ('${sitter}');
+      insert into public.phone_disclosure_synthetic_phones (phone) values ('0501234567');
     `);
     current = await state();
-    assert.equal(current.reason, "none");
-
-    await db.exec(`insert into public.phone_disclosure_synthetic_phones (phone) values ('0501234567')`);
-    current = await state();
-    assert.equal(current.granted, true);
-    assert.equal(current.reason, "search_broadcast");
-
-    await db.exec(`delete from public.phone_disclosure_test_participants where user_id = '${sitter}'`);
-    current = await state();
+    assert.equal(current.granted, false);
     assert.equal(current.reason, "none");
 
     await clearGrants();
@@ -225,7 +201,9 @@ async function main(): Promise<void> {
     assert.equal(current.granted, true);
     assert.equal(current.reason, "booking");
 
-    const submit = read("supabase/migrations/20261213153000_search_broadcast.sql");
+    const migration = read("supabase/migrations/20261213153000_search_broadcast.sql");
+    assert.doesNotMatch(migration, /create or replace function public\.contact_phone_access_state/i);
+    const submit = migration;
     const submitSql = submit.slice(
       submit.indexOf("create or replace function public.submit_search_broadcast"),
       submit.indexOf("comment on function public.submit_search_broadcast")

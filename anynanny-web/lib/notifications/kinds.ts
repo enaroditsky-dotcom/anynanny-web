@@ -57,8 +57,11 @@ export type CanonicalNotificationPayload = {
   city?: string | null;
   service_type?: string | null;
   booking_date?: string | null;
+  end_booking_date?: string | null;
   start_time?: string | null;
   end_time?: string | null;
+  expires_at?: string | null;
+  decision?: string | null;
   status?: string | null;
   requested_by?: string | null;
   requested_role?: string | null;

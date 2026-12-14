@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { CircleHelp, Megaphone } from "lucide-react";
 import {
   SEARCH_BROADCAST_DESCRIPTION,
   SEARCH_BROADCAST_HELP,
-  SEARCH_BROADCAST_TITLE,
-  searchBroadcastButtonLabel
+  SEARCH_BROADCAST_TITLE
 } from "@/lib/broadcast/search-broadcast";
 import {
   SEARCH_BROADCAST_BACK_CTA,
@@ -20,6 +20,7 @@ import {
   searchBroadcastVerificationBody,
   searchBroadcastVerificationHref
 } from "@/lib/broadcast/search-broadcast-rules";
+import { AUTH_MODAL_CENTER_WRAP, AUTH_MODAL_OVERLAY_SCROLL } from "@/lib/ui/auth-modal-overlay";
 import type { ParentSearchFilters } from "@/lib/sitter/parent-search-filters";
 
 type BroadcastResponse = {
@@ -30,44 +31,101 @@ type BroadcastResponse = {
   reason?: unknown;
 };
 
+type StatusDialog = {
+  type: "status";
+  title: string;
+  body: string;
+  verification: boolean;
+  success: boolean;
+};
+
+type DialogState = null | { type: "help" } | { type: "confirm" } | StatusDialog;
+
+export type SearchBroadcastPreviewFixture = {
+  recipientCount: number;
+  excludedVerifiedParentCount?: number;
+};
+
 function readCount(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function BroadcastDialog({
+  titleId,
+  title,
+  onClose,
+  children
+}: {
+  titleId: string;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`fixed inset-0 z-[140] ${AUTH_MODAL_OVERLAY_SCROLL} bg-black/50`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      dir="rtl"
+      onClick={onClose}
+    >
+      <div className={AUTH_MODAL_CENTER_WRAP}>
+        <div
+          className="my-auto w-full max-w-sm rounded-3xl border border-navy-header/12 bg-white p-4 text-right shadow-2xl"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <h2 id={titleId} className="text-base font-bold leading-snug text-[#001F3F]">
+            {title}
+          </h2>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function SearchBroadcastCard({
   filters,
   returnPath,
-  onSent
+  fixture = null
 }: {
   filters: ParentSearchFilters;
   returnPath: string;
-  onSent: (recipientCount: number) => void | number | Promise<void | number>;
+  /** Local visual preview only. Never used by the live search results page. */
+  fixture?: SearchBroadcastPreviewFixture | null;
 }) {
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [count, setCount] = useState<number | null>(null);
-  const [excludedCount, setExcludedCount] = useState(0);
+  const titleId = useId();
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [count, setCount] = useState<number | null>(fixture ? fixture.recipientCount : null);
+  const [excludedCount, setExcludedCount] = useState(fixture?.excludedVerifiedParentCount ?? 0);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [dailyLimit, setDailyLimit] = useState(false);
+  const [previewReady, setPreviewReady] = useState(fixture != null);
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [broadcastId, setBroadcastId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const waitingForPreview = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
   const requestKey = JSON.stringify(filters);
 
+  useEffect(() => setMounted(true), []);
+
   useEffect(() => {
+    if (fixture) return;
     let cancelled = false;
     idempotencyKeyRef.current = null;
+    waitingForPreview.current = false;
     setCount(null);
     setExcludedCount(0);
     setPreviewError(null);
-    setSubmitError(null);
-    setSuccess(null);
     setDailyLimit(false);
+    setPreviewReady(false);
     setConfirming(false);
     setBroadcastId(null);
+    setDialog(null);
 
     void (async () => {
       try {
@@ -91,6 +149,7 @@ export function SearchBroadcastCard({
               ? json.error
               : `אפשר לשלוח עד ${SEARCH_BROADCAST_DAILY_LIMIT} פניות לכולם ביום.`
           );
+          setPreviewReady(true);
           return;
         }
         if (!response.ok || recipientCount == null) {
@@ -100,14 +159,17 @@ export function SearchBroadcastCard({
               : "לא ניתן לבדוק כמה בייביסיטריות יקבלו את הפנייה."
           );
           setCount(null);
+          setPreviewReady(true);
           return;
         }
         setCount(recipientCount);
         setExcludedCount(excluded);
+        setPreviewReady(true);
       } catch {
         if (!cancelled) {
           setPreviewError("לא ניתן לבדוק כמה בייביסיטריות יקבלו את הפנייה.");
           setCount(null);
+          setPreviewReady(true);
         }
       }
     })();
@@ -115,19 +177,101 @@ export function SearchBroadcastCard({
     return () => {
       cancelled = true;
     };
-  }, [requestKey]);
+  }, [fixture, requestKey]);
+
+  function closeDialog() {
+    if (submitting || cancelling) return;
+    waitingForPreview.current = false;
+    setConfirming(false);
+    setDialog(null);
+  }
+
+  const presentPreviewOutcome = useCallback(() => {
+    waitingForPreview.current = false;
+    if (dailyLimit) {
+      setDialog({
+        type: "status",
+        title: "הגעת למכסה היומית",
+        body:
+          previewError ??
+          `אפשר לשלוח עד ${SEARCH_BROADCAST_DAILY_LIMIT} פניות לכולם ביום. פניות אישיות ובקשות משמרת נשארות זמינות.`,
+        verification: false,
+        success: false
+      });
+      return;
+    }
+    if (previewError || count == null) {
+      setDialog({
+        type: "status",
+        title: "לא ניתן לשלוח",
+        body: previewError ?? "לא ניתן לשלוח את הפנייה כרגע.",
+        verification: false,
+        success: false
+      });
+      return;
+    }
+    if (count === 0 && excludedCount > 0) {
+      setDialog({
+        type: "status",
+        title: SEARCH_BROADCAST_VERIFICATION_TITLE,
+        body: searchBroadcastVerificationBody(excludedCount),
+        verification: true,
+        success: false
+      });
+      return;
+    }
+    if (count < 1) {
+      setDialog({
+        type: "status",
+        title: "אין נמענות",
+        body: "אין בייביסיטריות שאפשר לפנות אליהן לפי החיפוש הזה.",
+        verification: false,
+        success: false
+      });
+      return;
+    }
+    setConfirming(true);
+    setDialog({ type: "confirm" });
+  }, [count, dailyLimit, excludedCount, previewError]);
+
+  useEffect(() => {
+    if (!waitingForPreview.current || !previewReady) return;
+    presentPreviewOutcome();
+  }, [previewReady, presentPreviewOutcome]);
+
+  function requestSend() {
+    if (submitting || cancelling) return;
+    if (!previewReady) {
+      waitingForPreview.current = true;
+      setDialog({
+        type: "status",
+        title: "בודקים",
+        body: "בודקים כמה בייביסיטריות יקבלו את הפנייה…",
+        verification: false,
+        success: false
+      });
+      return;
+    }
+    presentPreviewOutcome();
+  }
 
   async function send() {
-    if (submitting || dailyLimit || count == null || count < 1) return;
-    if (!confirming) {
-      setConfirming(true);
+    if (submitting || dailyLimit || count == null || count < 1 || !confirming) return;
+    if (fixture) {
+      setBroadcastId("preview-only");
+      setConfirming(false);
+      setDialog({
+        type: "status",
+        title: "הפנייה נשלחה",
+        body: searchBroadcastSentMessage(count),
+        verification: excludedCount > 0,
+        success: true
+      });
       return;
     }
     if (!idempotencyKeyRef.current) idempotencyKeyRef.current = crypto.randomUUID();
     const idempotencyKey = idempotencyKeyRef.current;
     setSubmitting(true);
-    setSubmitError(null);
-    setSuccess(null);
     try {
       const response = await fetch("/api/parent/search-broadcast", {
         method: "POST",
@@ -144,168 +288,245 @@ export function SearchBroadcastCard({
         idempotencyKeyRef.current = null;
         setCount(0);
         setExcludedCount(excluded ?? 0);
-        setSuccess(null);
+        setConfirming(false);
+        setDialog({
+          type: "status",
+          title: SEARCH_BROADCAST_VERIFICATION_TITLE,
+          body: searchBroadcastVerificationBody(excluded ?? 0),
+          verification: true,
+          success: false
+        });
         return;
       }
       if (reason === "daily_limit") {
         idempotencyKeyRef.current = null;
         setDailyLimit(true);
-        setSubmitError(
-          typeof json?.error === "string"
-            ? json.error
-            : `אפשר לשלוח עד ${SEARCH_BROADCAST_DAILY_LIMIT} פניות לכולם ביום.`
-        );
+        setConfirming(false);
         if (excluded != null) setExcludedCount(excluded);
+        setDialog({
+          type: "status",
+          title: "הגעת למכסה היומית",
+          body:
+            typeof json?.error === "string"
+              ? json.error
+              : `אפשר לשלוח עד ${SEARCH_BROADCAST_DAILY_LIMIT} פניות לכולם ביום. פניות אישיות ובקשות משמרת נשארות זמינות.`,
+          verification: false,
+          success: false
+        });
         return;
       }
       if (!response.ok || recipientCount == null) {
         if (reason === "no_recipients" || reason === "invalid") idempotencyKeyRef.current = null;
-        setSubmitError(typeof json?.error === "string" ? json.error : "לא ניתן לשלוח את הפנייה.");
+        setConfirming(false);
+        setDialog({
+          type: "status",
+          title: "לא ניתן לשלוח",
+          body: typeof json?.error === "string" ? json.error : "לא ניתן לשלוח את הפנייה.",
+          verification: false,
+          success: false
+        });
         return;
       }
       idempotencyKeyRef.current = null;
       setCount(recipientCount);
       if (excluded != null) setExcludedCount(excluded);
-      const revealed = await onSent(recipientCount);
-      const revealedCount = typeof revealed === "number" && revealed > 0 ? revealed : 0;
       setBroadcastId(typeof json?.broadcastId === "string" ? json.broadcastId : null);
       setConfirming(false);
-      setSuccess(searchBroadcastSentMessage(recipientCount, revealedCount));
+      setDialog({
+        type: "status",
+        title: "הפנייה נשלחה",
+        body: searchBroadcastSentMessage(recipientCount),
+        verification: (excluded ?? excludedCount) > 0,
+        success: true
+      });
     } catch {
-      setSubmitError("לא ניתן לשלוח את הפנייה.");
+      setConfirming(false);
+      setDialog({
+        type: "status",
+        title: "לא ניתן לשלוח",
+        body: "לא ניתן לשלוח את הפנייה.",
+        verification: false,
+        success: false
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
-  const showVerification = excludedCount > 0 && (success != null || count === 0);
-  const ready = count != null && count > 0 && !submitting && !dailyLimit;
+  async function cancelBroadcast() {
+    if (!broadcastId || cancelling) return;
+    if (fixture || broadcastId === "preview-only") {
+      setBroadcastId(null);
+      setDialog({
+        type: "status",
+        title: "הפנייה בוטלה",
+        body: "הפנייה מחיפוש בוטלה. אין צורך להגיב.",
+        verification: false,
+        success: false
+      });
+      return;
+    }
+    setCancelling(true);
+    try {
+      const response = await fetch("/api/parent/search-broadcast/cancel", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ broadcastId })
+      });
+      if (!response.ok) {
+        setDialog({
+          type: "status",
+          title: "לא ניתן לבטל",
+          body: "לא ניתן לבטל את הפנייה כרגע.",
+          verification: false,
+          success: true
+        });
+        return;
+      }
+      setBroadcastId(null);
+      setDialog({
+        type: "status",
+        title: "הפנייה בוטלה",
+        body: "הפנייה מחיפוש בוטלה. אין צורך להגיב.",
+        verification: false,
+        success: false
+      });
+    } catch {
+      setDialog({
+        type: "status",
+        title: "לא ניתן לבטל",
+        body: "לא ניתן לבטל את הפנייה כרגע.",
+        verification: false,
+        success: true
+      });
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  const dialogNode =
+    mounted && dialog
+      ? createPortal(
+          dialog.type === "help" ? (
+            <BroadcastDialog titleId={titleId} title={SEARCH_BROADCAST_TITLE} onClose={closeDialog}>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">{SEARCH_BROADCAST_DESCRIPTION}</p>
+              <p id="search-broadcast-help" className="mt-2 text-sm leading-relaxed text-slate-700">
+                {SEARCH_BROADCAST_HELP}
+              </p>
+              <button
+                type="button"
+                className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F]"
+                onClick={closeDialog}
+              >
+                סגירה
+              </button>
+            </BroadcastDialog>
+          ) : dialog.type === "confirm" && count != null ? (
+            <BroadcastDialog titleId={titleId} title={SEARCH_BROADCAST_TITLE} onClose={closeDialog}>
+              <div className="mt-2 space-y-2" data-search-broadcast-confirm>
+                <p className="text-sm leading-relaxed text-[#001F3F]">לשלוח את הפנייה ל-{count} בייביסיטריות?</p>
+                <button
+                  type="button"
+                  data-search-broadcast-confirm-send
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#001F3F] px-3 text-sm font-bold text-white disabled:opacity-60"
+                  disabled={submitting}
+                  onClick={() => void send()}
+                >
+                  {submitting ? "שולחים…" : "אישור שליחה"}
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F]"
+                  disabled={submitting}
+                  onClick={closeDialog}
+                >
+                  ביטול
+                </button>
+              </div>
+            </BroadcastDialog>
+          ) : dialog.type === "status" ? (
+            <BroadcastDialog titleId={titleId} title={dialog.title} onClose={closeDialog}>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700" role="status" data-search-broadcast-summary>
+                {dialog.body}
+              </p>
+              {dialog.verification ? (
+                <div className="mt-3 space-y-2" data-search-broadcast-verification>
+                  {dialog.success ? (
+                    <p className="text-sm leading-relaxed text-slate-700">
+                      {searchBroadcastVerificationBody(excludedCount)}
+                    </p>
+                  ) : null}
+                  <p className="text-sm leading-relaxed text-slate-700">{SEARCH_BROADCAST_VERIFICATION_FOLLOWUP}</p>
+                  <Link
+                    href={searchBroadcastVerificationHref(returnPath)}
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#001F3F] px-3 text-sm font-bold text-white"
+                  >
+                    {SEARCH_BROADCAST_VERIFY_CTA}
+                  </Link>
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F]"
+                    onClick={() => {
+                      closeDialog();
+                      document.getElementById(SEARCH_BROADCAST_RESULTS_ANCHOR)?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start"
+                      });
+                    }}
+                  >
+                    {SEARCH_BROADCAST_BACK_CTA}
+                  </button>
+                </div>
+              ) : null}
+              {dialog.success && broadcastId ? (
+                <button
+                  type="button"
+                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F] disabled:opacity-60"
+                  disabled={cancelling}
+                  onClick={() => void cancelBroadcast()}
+                >
+                  {cancelling ? "מבטלים…" : "ביטול הפנייה"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F]"
+                onClick={closeDialog}
+              >
+                סגירה
+              </button>
+            </BroadcastDialog>
+          ) : null,
+          document.body
+        )
+      : null;
 
   return (
-    <article
-      data-search-broadcast-card
-      className="rounded-2xl border border-[#00A86B]/30 bg-white p-3 text-right shadow-soft"
-      dir="rtl"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#00A86B]/10 text-[#00A86B]">
-            <Megaphone className="h-5 w-5" aria-hidden />
-          </span>
-          <h2 className="text-base font-bold text-[#001F3F]">{SEARCH_BROADCAST_TITLE}</h2>
-        </div>
-        <button
-          type="button"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#001F3F]/15 text-[#001F3F]"
-          aria-label="הסבר על שלח לכולם"
-          aria-expanded={helpOpen}
-          aria-controls="search-broadcast-help"
-          onClick={() => setHelpOpen((open) => !open)}
-        >
-          <CircleHelp className="h-5 w-5" aria-hidden />
-        </button>
-      </div>
-      <p className="mt-2 text-sm leading-relaxed text-slate-700">{SEARCH_BROADCAST_DESCRIPTION}</p>
-      {helpOpen ? (
-        <p
-          id="search-broadcast-help"
-          className="mt-2 rounded-xl bg-[#FDFBF6] px-3 py-2 text-sm leading-relaxed text-[#001F3F]"
-        >
-          {SEARCH_BROADCAST_HELP}
-        </p>
-      ) : null}
-      {previewError ? <p className="mt-2 text-sm text-rose-800">{previewError}</p> : null}
-      {count === 0 && excludedCount === 0 ? (
-        <p className="mt-3 text-sm text-slate-600">אין בייביסיטריות שאפשר לפנות אליהן לפי החיפוש הזה.</p>
-      ) : null}
-      {count != null && count > 0 && !dailyLimit && !confirming ? (
+    <>
+      <div className="flex items-center justify-start gap-1.5" dir="rtl">
         <button
           type="button"
           data-search-broadcast-send
-          className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#00A86B] px-3 py-2 text-sm font-bold text-white disabled:opacity-60"
-          disabled={!ready}
-          onClick={() => void send()}
+          className="inline-flex min-h-11 w-auto items-center gap-2 rounded-xl bg-[#001F3F] px-4 text-sm font-bold text-white shadow-soft active:scale-[0.99] disabled:opacity-60"
+          disabled={submitting}
+          onClick={requestSend}
         >
-          {searchBroadcastButtonLabel(count)}
+          <Megaphone className="h-4 w-4 text-white" aria-hidden />
+          {SEARCH_BROADCAST_TITLE}
         </button>
-      ) : confirming && count != null ? (
-        <div className="mt-3 space-y-2" data-search-broadcast-confirm>
-          <p className="text-sm text-[#001F3F]">לשלוח את הפנייה ל-{count} בייביסיטריות?</p>
-          <button
-            type="button"
-            data-search-broadcast-confirm-send
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#00A86B] px-3 py-2 text-sm font-bold text-white disabled:opacity-60"
-            disabled={submitting}
-            onClick={() => void send()}
-          >
-            {submitting ? "שולחים…" : "אישור שליחה"}
-          </button>
-          <button
-            type="button"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 px-3 py-2 text-sm font-semibold text-[#001F3F]"
-            disabled={submitting}
-            onClick={() => setConfirming(false)}
-          >
-            ביטול
-          </button>
-        </div>
-      ) : count == null && !previewError ? (
-        <p className="mt-3 text-sm text-slate-600">בודקים כמה בייביסיטריות יקבלו את הפנייה…</p>
-      ) : null}
-      {submitError ? <p className="mt-2 text-sm text-rose-800">{submitError}</p> : null}
-      {success ? (
-        <div className="mt-2 space-y-2">
-          <p className="text-sm text-[#067A4C]" role="status" data-search-broadcast-summary>
-            {success}
-          </p>
-          {broadcastId ? (
-            <button
-              type="button"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 px-3 py-2 text-sm font-semibold text-[#001F3F] disabled:opacity-60"
-              disabled={cancelling}
-              onClick={() => {
-                setCancelling(true);
-                void fetch("/api/parent/search-broadcast/cancel", {
-                  method: "POST",
-                  credentials: "same-origin",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ broadcastId })
-                }).finally(() => {
-                  setBroadcastId(null);
-                  setCancelling(false);
-                });
-              }}
-            >
-              {cancelling ? "מבטלים…" : "ביטול הפנייה"}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {showVerification ? (
-        <div className="mt-3 space-y-2 rounded-xl bg-[#FDFBF6] px-3 py-3" data-search-broadcast-verification>
-          <p className="text-sm font-bold text-[#001F3F]">{SEARCH_BROADCAST_VERIFICATION_TITLE}</p>
-          <p className="text-sm leading-relaxed text-slate-700">{searchBroadcastVerificationBody(excludedCount)}</p>
-          <p className="text-sm leading-relaxed text-slate-700">{SEARCH_BROADCAST_VERIFICATION_FOLLOWUP}</p>
-          <Link
-            href={searchBroadcastVerificationHref(returnPath)}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#001F3F] px-3 py-2 text-sm font-bold text-white"
-          >
-            {SEARCH_BROADCAST_VERIFY_CTA}
-          </Link>
-          <button
-            type="button"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 px-3 py-2 text-sm font-semibold text-[#001F3F]"
-            onClick={() => {
-              document.getElementById(SEARCH_BROADCAST_RESULTS_ANCHOR)?.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-              });
-            }}
-          >
-            {SEARCH_BROADCAST_BACK_CTA}
-          </button>
-        </div>
-      ) : null}
-    </article>
+        <button
+          type="button"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#001F3F]/20 bg-white text-[#001F3F]"
+          aria-label="הסבר על שלח לכולם"
+          aria-expanded={dialog?.type === "help"}
+          aria-controls="search-broadcast-help"
+          onClick={() => setDialog({ type: "help" })}
+        >
+          <CircleHelp className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
+      {dialogNode}
+    </>
   );
 }

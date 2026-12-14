@@ -5,12 +5,24 @@ import { fileURLToPath } from "node:url";
 import {
   SEARCH_BROADCAST_DECLINE_LABEL,
   SEARCH_BROADCAST_DESCRIPTION,
+  SEARCH_BROADCAST_BOOKING_ACTION,
   SEARCH_BROADCAST_HELP,
+  SEARCH_BROADCAST_INQUIRY_ACTION,
+  SEARCH_BROADCAST_INTEREST_BODY,
+  SEARCH_BROADCAST_INTEREST_TITLE,
   SEARCH_BROADCAST_INTERESTED_LABEL,
+  SEARCH_BROADCAST_PROFILE_ACTION,
   SEARCH_BROADCAST_SUBMIT_RPC,
   SEARCH_BROADCAST_TITLE,
   searchBroadcastButtonLabel,
+  searchBroadcastNoticeDetails,
   searchBroadcastReasonMessage,
+  searchBroadcastResponseAvailabilityCurrent,
+  searchBroadcastResponseBookingHref,
+  searchBroadcastResponseInquiryHref,
+  searchBroadcastResponseProfileHref,
+  searchBroadcastResponseSchedule,
+  searchBroadcastResponseSitterId,
   searchBroadcastRpcArgs
 } from "../lib/broadcast/search-broadcast";
 import {
@@ -25,8 +37,6 @@ import {
   SEARCH_BROADCAST_BACK_CTA,
   broadcastSubmissionDecision,
   isSearchBroadcastIdempotencyKey,
-  searchBroadcastPhoneExpiresAt,
-  searchBroadcastPhoneGrantActive,
   searchBroadcastReturnPath,
   searchBroadcastSentMessage,
   searchBroadcastVerificationBody,
@@ -35,6 +45,7 @@ import {
 import { parentSearchResultsPath } from "../lib/sitter/parent-search-filters";
 import { resolveIdentityVerificationNext } from "../lib/identity/verification-next";
 import { parentIdentityVerificationHref } from "../lib/trust/request-recipient-filters";
+import { INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT } from "../lib/legal/inquiry-phone-disclosure";
 import { PRIVACY_POLICY_V13_RELEASE } from "../lib/legal/privacy-release";
 import { ANYNANNY_NOW_USER_FACING_ENABLED } from "../lib/broadcast/now-user-facing";
 import { notificationDedupeKey, notificationHrefForKind } from "../lib/notifications/kinds";
@@ -52,8 +63,30 @@ assert.equal(
   SEARCH_BROADCAST_DESCRIPTION,
   "באפשרותך לפנות לכל הבייביסיטריות שעונות לתנאי החיפוש שהזנת."
 );
-assert.match(SEARCH_BROADCAST_HELP, /במקביל/);
+assert.equal(
+  SEARCH_BROADCAST_HELP,
+  "בייביסיטריות פנויות ומעוניינות יוכלו להשיב לפנייה שלך, ותוכל לבחור למי לפנות באופן אישי."
+);
+assert.doesNotMatch(SEARCH_BROADCAST_HELP, /טלפון|חשיפ/);
 assert.equal(searchBroadcastButtonLabel(4), "שלח ל-4 בייביסיטריות");
+assert.deepEqual(
+  searchBroadcastNoticeDetails({
+    city: "חיפה",
+    booking_date: "2026-12-20",
+    start_time: "18:00",
+    end_time: "22:00"
+  }),
+  { city: "חיפה", date: "20.12.2026", start: "18:00", end: "22:00" }
+);
+assert.deepEqual(
+  searchBroadcastNoticeDetails({
+    city: "רחוב הרצל 12",
+    booking_date: "מחר",
+    start_time: "שמונה",
+    end_time: "עשר"
+  }),
+  { city: null, date: null, start: null, end: null }
+);
 
 const filters = normalizeParentSearchFilters({
   selectedCity: "חיפה",
@@ -100,6 +133,7 @@ assert.ok(cardAt > 0 && sitterAt > cardAt);
 assert.match(results, /parentSearchResultsPath\(broadcastFilters\)/);
 assert.match(results, /\/api\/parent\/contact-phones/);
 assert.doesNotMatch(results, /from\("broadcast_alerts"\)/);
+assert.doesNotMatch(results, /fixture=/);
 assert.doesNotMatch(results, /grantedPhone:\s*json/);
 
 const card = read("components/parent/search-broadcast-card.tsx");
@@ -109,11 +143,9 @@ assert.match(card, /SEARCH_BROADCAST_HELP/);
 assert.match(card, /\/api\/parent\/search-broadcast\/preview/);
 assert.match(card, /\/api\/parent\/search-broadcast"/);
 assert.match(card, /searchBroadcastSentMessage/);
-assert.equal(searchBroadcastSentMessage(4, 0), "הפנייה נשלחה ל-4 בייביסיטריות.");
-assert.equal(
-  searchBroadcastSentMessage(4, 2),
-  "הפנייה נשלחה ל-4 בייביסיטריות. מספרי הטלפון הזמינים מוצגים בכרטיסים."
-);
+assert.equal(searchBroadcastSentMessage(4), "הפנייה נשלחה ל-4 בייביסיטריות.");
+assert.doesNotMatch(searchBroadcastSentMessage(4), /טלפון/);
+assert.doesNotMatch(card, /onSent|loadGrantedPhones|מספרי הטלפון/);
 assert.doesNotMatch(card, /sitterIds|broadcast_alerts|grantedPhone/);
 
 const submitRoute = read("app/api/parent/search-broadcast/route.ts");
@@ -140,7 +172,8 @@ assert.match(migration, /parent_favorite_sitters/);
 assert.match(migration, /sitter_accepts_parent_request/);
 assert.match(migration, /is_blocked_pair/);
 assert.match(migration, /is_account_suspended/);
-assert.match(migration, /reason', 'search_broadcast'/);
+assert.doesNotMatch(migration, /contact_phone_access_state\s*\(/);
+assert.doesNotMatch(migration, /'reason', 'search_broadcast'/);
 assert.match(migration, /dedupe_key/);
 assert.match(migration, /v_id::text/);
 assert.match(migration, /same criteria creates another broadcast/);
@@ -170,9 +203,16 @@ assert.equal(privacySafeBodyForKind("search_broadcast_response"), "יש עדכו
 assert.doesNotMatch(privacySafeBodyForKind("search_broadcast_response"), /רחוב|ילדים|AnyNanny Now/);
 assert.equal(privacySafeBodyForKind("search_broadcast"), "יש פנייה חדשה ממשפחה שחיפשה בייביסיטר");
 assert.doesNotMatch(privacySafeBodyForKind("search_broadcast"), /AnyNanny Now|רחוב/);
-assert.match(read("lib/legal/inquiry-phone-disclosure.ts"), /נכללה בפועל בנמענות/);
+assert.match(read("lib/legal/inquiry-phone-disclosure.ts"), /אינה מוסרת מספר טלפון/);
+assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT, /לכל הבייביסיטריות/);
 assert.match(read("lib/broadcast/now-user-facing.ts"), /ANYNANNY_NOW_USER_FACING_ENABLED = false/);
 
+assert.equal(searchBroadcastReasonMessage("disabled"), "הפנייה לכולם עדיין אינה פעילה.");
+assert.match(migration, /search_broadcast_activation/);
+assert.match(migration, /enabled boolean not null default false/);
+assert.match(migration, /values \(1, false\)/);
+assert.doesNotMatch(migration, /grant (update|select|insert) on table public\.search_broadcast_activation/i);
+assert.doesNotMatch(migration, /grant execute on function public\.search_broadcast_enabled/i);
 assert.equal(SEARCH_BROADCAST_DAILY_LIMIT, 3);
 assert.match(migration, /v_today >= 3/);
 assert.match(migration, /anynanny\.search_broadcast:/);
@@ -181,24 +221,26 @@ assert.doesNotMatch(migration, /lock_parent_daily_contact_requests|parent_daily_
 assert.match(migration, /Asia\/Jerusalem/);
 assert.match(migration, /search_broadcasts_parent_idempotency_uidx/);
 assert.match(migration, /least\(p_start_time, v_created \+ interval '72 hours'\)/);
-assert.match(migration, /broadcast\.expires_at > pg_catalog\.now\(\)/);
+assert.match(migration, /v_expires <= pg_catalog\.now\(\)/);
 assert.match(migration, /excluded_verified_parent_count/);
 assert.match(migration, /verification_required/);
 assert.match(migration, /not public\.sitter_accepts_parent_request\(candidate\.sitter_id, p_parent\)/);
 assert.match(migration, /recipient\.parent_id = v_parent/);
-assert.match(migration, /recipient\.sitter_id = p_sitter_id/);
+assert.match(migration, /recipient\.sitter_id = v_sitter/);
 assert.doesNotMatch(migration, /profiles\.phone|pr\.phone/);
 
 const submitStart = migration.indexOf("create or replace function public.submit_search_broadcast");
 const submitEnd = migration.indexOf("comment on function public.submit_search_broadcast");
 const submitSql = migration.slice(submitStart, submitEnd);
+const disabledAt = submitSql.indexOf("not public.search_broadcast_enabled()");
 const lockAt = submitSql.indexOf("pg_advisory_xact_lock");
-const replayAt = submitSql.indexOf("'idempotent_replay'");
+const replayAt = submitSql.indexOf("'idempotent_replay'", lockAt);
 const verificationAt = submitSql.indexOf("'verification_required'");
 const noneAt = submitSql.indexOf("'no_recipients'");
 const limitAt = submitSql.indexOf("'daily_limit'");
 const insertAt = submitSql.indexOf("insert into public.search_broadcasts");
 const notifyAt = submitSql.indexOf("insert into public.notifications");
+assert.ok(disabledAt >= 0 && disabledAt < lockAt);
 assert.ok(lockAt >= 0 && lockAt < replayAt);
 assert.ok(replayAt < verificationAt);
 assert.ok(verificationAt < noneAt);
@@ -206,22 +248,12 @@ assert.ok(noneAt < limitAt);
 assert.ok(limitAt < insertAt);
 assert.ok(insertAt < notifyAt);
 assert.doesNotMatch(submitSql, /introductory_inquiries|from public\.bookings/);
-
-const phoneSql = migration.slice(migration.indexOf("create or replace function public.contact_phone_access_state"));
-const blockedAt = phoneSql.indexOf("'reason', 'blocked'");
-const inquiryGrantAt = phoneSql.indexOf("'reason', 'inquiry'");
-const bookingGrantAt = phoneSql.indexOf("'reason', 'booking'");
-const completionAt = phoneSql.indexOf("'reason', 'completion_window_not_approved'");
-const broadcastGrantAt = phoneSql.indexOf("'reason', 'search_broadcast'");
-const broadcastConditionAt = phoneSql.indexOf("if v_immediate and v_parent_allowed and exists (");
-assert.ok(blockedAt >= 0 && blockedAt < inquiryGrantAt);
-assert.ok(inquiryGrantAt < bookingGrantAt);
-assert.ok(bookingGrantAt < completionAt);
-assert.ok(completionAt < broadcastConditionAt);
-assert.ok(broadcastConditionAt < broadcastGrantAt);
-assert.ok(phoneSql.indexOf("broadcast.expires_at > pg_catalog.now()") < broadcastGrantAt);
-assert.match(phoneSql, /v_immediate := public\.phone_disclosure_immediate_allowed\(v_parent, p_sitter_id\)/);
-assert.doesNotMatch(submitSql, /phone_disclosure/);
+assert.doesNotMatch(submitSql, /phone_disclosure|contact_phone_access_state/);
+assert.match(submitSql, /הורה באזור שלך מחפש בייביסיטר/);
+assert.match(submitSql, /'booking_date'/);
+assert.match(submitSql, /'start_time'/);
+assert.match(submitSql, /'end_time'/);
+assert.doesNotMatch(submitSql, /רחוב|ילדים|מספר בית/);
 assert.doesNotMatch(submitSql, /insert into public\.bookings|introductory_inquiries|broadcast_responses/);
 
 const respondStart = migration.indexOf("create or replace function public.respond_search_broadcast");
@@ -234,8 +266,80 @@ assert.match(respondSql, /is_blocked_pair/);
 assert.match(respondSql, /is_account_suspended/);
 assert.match(respondSql, /search_broadcast_response/);
 assert.doesNotMatch(respondSql, /insert into public\.bookings|insert into public\.introductory_inquiries|insert into public\.broadcast_alerts|insert into public\.broadcast_responses/);
+assert.match(respondSql, /יש בייביסיטרית שמעוניינת!/);
+assert.match(respondSql, /הבייביסיטרית הגיבה בחיוב לפנייה שלך וציינה שהיא פנויה ומעוניינת/);
+assert.match(respondSql, /הפנייה לא רלוונטית/);
+assert.match(respondSql, /'sitter_id', v_sitter/);
+assert.doesNotMatch(respondSql, /phone_disclosure|contact_phone_access_state|profiles\.phone/);
+const interestNotice = read("components/parent/search-broadcast-interest-notice.tsx");
+assert.match(interestNotice, /SEARCH_BROADCAST_INTEREST_TITLE/);
+assert.match(interestNotice, /SEARCH_BROADCAST_INQUIRY_ACTION/);
+assert.match(interestNotice, /SEARCH_BROADCAST_BOOKING_ACTION/);
+assert.match(interestNotice, /SEARCH_BROADCAST_PROFILE_ACTION/);
+assert.match(interestNotice, /bg-emerald-50/);
+assert.match(interestNotice, /bg-\[#001F3F\]/);
+assert.doesNotMatch(interestNotice, /\/api\/parent\/inquiries|createBooking|contact-phone/);
+const sitterForNotice = "22222222-2222-4222-8222-222222222222";
+const openSchedule = searchBroadcastResponseSchedule({
+  booking_date: "2026-12-20",
+  end_booking_date: "2026-12-20",
+  start_time: "18:00",
+  end_time: "22:00"
+});
+assert.equal(searchBroadcastResponseSitterId({ sitter_id: sitterForNotice }), sitterForNotice);
+assert.equal(searchBroadcastResponseSitterId({ sitter_id: "not-a-sitter" }), null);
+assert.equal(SEARCH_BROADCAST_INTEREST_TITLE, "יש בייביסיטרית שמעוניינת!");
+assert.equal(SEARCH_BROADCAST_INTEREST_BODY, "הבייביסיטרית הגיבה בחיוב לפנייה שלך וציינה שהיא פנויה ומעוניינת.");
+assert.equal(SEARCH_BROADCAST_INQUIRY_ACTION, "שליחת פנייה");
+assert.equal(SEARCH_BROADCAST_BOOKING_ACTION, "הזמנת משמרת");
+assert.equal(SEARCH_BROADCAST_PROFILE_ACTION, "פרופיל וחוות דעת");
+assert.equal(searchBroadcastResponseInquiryHref(sitterForNotice), `/parent/sitter/${sitterForNotice}?intent=inquiry`);
+assert.equal(searchBroadcastResponseProfileHref(sitterForNotice), `/parent/sitter/${sitterForNotice}`);
+assert.match(
+  searchBroadcastResponseBookingHref(sitterForNotice, openSchedule, true),
+  new RegExp(`^/parent/sitter/${sitterForNotice}\\?intent=book&draft=1&date=2026-12-20&startTime=18%3A00&endTime=22%3A00$`)
+);
+assert.equal(
+  searchBroadcastResponseBookingHref(sitterForNotice, openSchedule, false),
+  `/parent/sitter/${sitterForNotice}?intent=book`
+);
+assert.equal(searchBroadcastResponseAvailabilityCurrent("2020-01-01T00:00:00.000Z", new Date("2026-12-14T12:00:00.000Z")), false);
+assert.equal(searchBroadcastResponseAvailabilityCurrent("2026-12-20T16:00:00.000Z", new Date("2026-12-14T12:00:00.000Z")), true);
+const profilePage = read("app/parent/sitter/[sitterId]/page.tsx");
+assert.match(profilePage, /startWithInquiry/);
+assert.match(profilePage, /draftShift=\{draftShift\}/);
+assert.match(profilePage, /requestedShift=\{requestedShift\}/);
+assert.match(profilePage, /intent"\) === "book" && searchParams.get\("draft"\) === "1"/);
+assert.doesNotMatch(profilePage, /createBooking|submit_booking_request/);
+const bookingModal = read("components/parent/book-shift-modal.tsx");
+assert.match(bookingModal, /draftShift\?: RequestedShiftWindow \| null/);
+assert.match(bookingModal, /lockedShift \? lockedShift\.startIso : validated\.startIso/);
 assert.match(migration, /cancel_search_broadcast/);
 assert.match(card, /data-search-broadcast-confirm/);
+assert.match(card, /role="dialog"/);
+assert.match(card, /bg-\[#001F3F\]/);
+assert.doesNotMatch(card, /data-search-broadcast-card/);
+assert.doesNotMatch(card, /searchBroadcastButtonLabel/);
+assert.match(card, /setDialog\(\{ type: "help" \}\)/);
+assert.match(card, /function closeDialog/);
+assert.doesNotMatch(card.slice(card.indexOf("function closeDialog"), card.indexOf("function closeDialog") + 280), /fetch\(/);
+const incomingNotice = read("components/sitter/search-broadcast-incoming-notice.tsx");
+assert.match(incomingNotice, /onClick=\{onDismiss\}/);
+assert.doesNotMatch(incomingNotice, /search-broadcast\/respond/);
+const previewPage = read("app/dev/search-results-preview/page.tsx");
+assert.match(previewPage, /process\.env\.NODE_ENV === "development"/);
+assert.match(previewPage, /notFound\(\)/);
+assert.ok(previewPage.indexOf("require(\"./preview\")") > previewPage.indexOf('process.env.NODE_ENV === "development"'));
+assert.doesNotMatch(previewPage.split("export default")[0] ?? "", /preview-sitter|0500000000/);
+assert.doesNotMatch(card, /w-full items-center justify-center rounded-xl bg-\[#00A86B\]/);
+const incoming = read("components/sitter/search-broadcast-incoming-notice.tsx");
+assert.match(incoming, /SEARCH_BROADCAST_INCOMING_TITLE/);
+assert.match(incoming, /SEARCH_BROADCAST_INCOMING_BODY/);
+assert.match(incoming, /SEARCH_BROADCAST_INTEREST_NOTE/);
+assert.match(incoming, /MapPin/);
+assert.match(incoming, /Calendar/);
+assert.match(incoming, /Clock/);
+assert.doesNotMatch(incoming, /within_15_min|arrival_range|רחוב|ילדים/);
 assert.match(respondSql, /respond_search_broadcast\(\s*p_broadcast_id uuid,\s*p_decision text\s*\)/);
 assert.doesNotMatch(respondSql, /arrival_range|within_15_min|p_arrival_range/);
 assert.match(read("components/sitter/search-broadcast-response-actions.tsx"), /SEARCH_BROADCAST_INTERESTED_LABEL/);
@@ -243,7 +347,7 @@ assert.match(read("components/sitter/search-broadcast-response-actions.tsx"), /S
 assert.equal(SEARCH_BROADCAST_INTERESTED_LABEL, "אני פנויה, הציגו אותי להורה!");
 assert.equal(SEARCH_BROADCAST_DECLINE_LABEL, "לא רלוונטי עבורי");
 assert.doesNotMatch(read("components/sitter/search-broadcast-response-actions.tsx"), /now-request-details|within_15_min/);
-assert.match(SEARCH_BROADCAST_HELP, /להרשאות החשיפה/);
+assert.doesNotMatch(SEARCH_BROADCAST_HELP, /להרשאות החשיפה/);
 
 assert.equal(
   broadcastSubmissionDecision({
@@ -323,19 +427,6 @@ const repeatDecisions = [false, false].map((replayFlag) => {
 assert.deepEqual(repeatDecisions, ["insert", "insert"]);
 assert.equal(repeats, 2);
 
-const createdAt = new Date("2026-12-13T10:00:00.000Z");
-const soon = new Date("2026-12-13T12:00:00.000Z");
-const later = new Date("2026-12-20T10:00:00.000Z");
-assert.equal(searchBroadcastPhoneExpiresAt(soon, createdAt).toISOString(), soon.toISOString());
-assert.equal(
-  searchBroadcastPhoneExpiresAt(later, createdAt).toISOString(),
-  new Date(createdAt.getTime() + 72 * 60 * 60 * 1000).toISOString()
-);
-const expires = searchBroadcastPhoneExpiresAt(soon, createdAt);
-assert.equal(searchBroadcastPhoneGrantActive(expires, new Date(expires.getTime() - 1)), true);
-assert.equal(searchBroadcastPhoneGrantActive(expires, expires), false);
-assert.equal(searchBroadcastPhoneGrantActive(expires, new Date(expires.getTime() + 1)), false);
-
 assert.equal(isSearchBroadcastIdempotencyKey("3f1c2a7e-6b14-4d2e-9c0a-1b2c3d4e5f60"), true);
 assert.equal(isSearchBroadcastIdempotencyKey("not a key"), false);
 assert.equal(isSearchBroadcastIdempotencyKey(""), false);
@@ -372,8 +463,8 @@ assert.doesNotMatch(card.slice(card.indexOf("useEffect"), card.indexOf("async fu
 assert.doesNotMatch(read("components/identity/identity-personal-section.tsx"), /\/api\/parent\/search-broadcast/);
 assert.match(results, /SEARCH_BROADCAST_RESULTS_ANCHOR/);
 assert.match(searchBroadcastReasonMessage("daily_limit"), /3/);
-assert.match(read("lib/legal/inquiry-phone-disclosure.ts"), /72 שעות/);
-assert.match(read("lib/legal/inquiry-phone-disclosure.ts"), /תחילת המשמרת/);
+assert.match(read("lib/legal/inquiry-phone-disclosure.ts"), /אינה מוסרת מספר טלפון/);
+assert.doesNotMatch(read("lib/legal/inquiry-phone-disclosure.ts"), /72 שעות/);
 assert.equal(PRIVACY_POLICY_V13_RELEASE.published, true);
 assert.match(read("lib/legal/privacy-release.ts"), /PRIVACY_POLICY_V14_RELEASE/);
 assert.match(read("lib/legal/privacy-release.ts"), /published: false/);

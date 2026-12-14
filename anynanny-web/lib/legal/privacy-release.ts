@@ -31,7 +31,8 @@ export const PRIVACY_POLICY_V13_RELEASE: {
 };
 
 /**
- * Version 1.4 is a draft for Search Broadcast phone disclosure.
+ * Version 1.4 is an unpublished draft. A search broadcast does not reveal
+ * a phone number. The draft says that, and it stays unpublished.
  * `published` stays false until an explicit activation. A date without
  * publication, or publication without a date, leaves 1.4 inactive.
  * Flipping this does not update existing profile rows and does not require

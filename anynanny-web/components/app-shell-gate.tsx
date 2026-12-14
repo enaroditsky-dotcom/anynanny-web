@@ -46,7 +46,9 @@ const CHROMELESS_PREFIXES = [
   "/charter",
   "/sitter/onboarding",
   "/dev/side-drawer",
-  "/dev/parent-profile-header"
+  "/dev/parent-profile-header",
+  "/dev/search-results-preview",
+  "/dev/search-broadcast-response-preview"
 ];
 
 const MAIN_LAYOUT_PREFIXES = [

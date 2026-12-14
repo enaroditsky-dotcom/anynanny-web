@@ -48,6 +48,7 @@ type ParentSitterProfileCardProps = {
   bookingNotice?: ReactNode;
   inquiryStatus?: InquiryStatus | null;
   hasPendingBooking?: boolean;
+  startWithInquiry?: boolean;
   onSubmitInquiry: (body: string) => Promise<{ ok: boolean; message: string }>;
 };
 
@@ -129,10 +130,11 @@ export function ParentSitterProfileCard({
   bookingNotice = null,
   inquiryStatus = null,
   hasPendingBooking = false,
+  startWithInquiry = false,
   onSubmitInquiry
 }: ParentSitterProfileCardProps) {
   const [reviewsOpen, setReviewsOpen] = useState(false);
-  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(startWithInquiry);
   const [inquiryBody, setInquiryBody] = useState("");
   const [inquiryMessage, setInquiryMessage] = useState<string | null>(null);
   const [inquiryBusy, setInquiryBusy] = useState(false);

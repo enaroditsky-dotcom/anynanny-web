@@ -254,38 +254,40 @@ function ParentSearchResultsInner() {
     : `סה״כ נמצאו ${sitters.length} תוצאות`;
 
   return (
-    <main className="mx-auto w-full max-w-md space-y-4 bg-[#FDFBF6] pb-24 pt-2" dir="rtl">
-      {showContent ? (
-        <header className="space-y-1 px-1 text-right">
-          <h1 className="text-xl font-bold text-[#001F3F]">
-            {filters.serviceType === "lactation_consultant"
-              ? "יועצות הנקה זמינות"
-              : filters.serviceType === "sleep_consultant"
-                ? "יועצות שינה זמינות"
-                : filters.serviceType === "doula"
-                  ? "דולות זמינות"
-                  : "בייביסיטריות זמינות"}
-          </h1>
-          <p data-results-count className="text-sm font-semibold text-[#001F3F]">
-            {resultsCountLabel}
-          </p>
-          {!listLoading && !visibleSearchError && !serialLookupActive && sitters.length > 0 ? (
-            <p className="text-xs text-slate-600">ממוינים לפי דירוג ממוצע (גבוה קודם).</p>
-          ) : null}
-        </header>
-      ) : null}
-      {/* justify-end on this RTL page places the link on the physical left. */}
-      <div className="relative bg-[#FDFBF6] px-1 py-1">
-        <div className="flex justify-end">
+    <main className="mx-auto w-full max-w-md space-y-2 bg-[#FDFBF6] pb-24 pt-1" dir="rtl">
+      <header className="flex items-start gap-2 px-1">
+        {showContent ? (
+          <div className="min-w-0 flex-1 space-y-0.5 text-right">
+            <h1 className="text-lg font-bold leading-tight text-[#001F3F]">
+              {filters.serviceType === "lactation_consultant"
+                ? "יועצות הנקה זמינות"
+                : filters.serviceType === "sleep_consultant"
+                  ? "יועצות שינה זמינות"
+                  : filters.serviceType === "doula"
+                    ? "דולות זמינות"
+                    : "בייביסיטריות זמינות"}
+            </h1>
+            <p data-results-count className="text-xs font-semibold leading-tight text-[#001F3F]">
+              {resultsCountLabel}
+            </p>
+            {!listLoading && !visibleSearchError && !serialLookupActive && sitters.length > 0 ? (
+              <p className="text-[11px] leading-tight text-slate-600">ממוינים לפי דירוג ממוצע (גבוה קודם).</p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="min-w-0 flex-1" />
+        )}
+        {/* justify-end on this RTL page places the link on the physical left. */}
+        <div className="flex shrink-0 justify-end">
           <Link
             href={parentSearchFiltersPath(filters)}
-            className="inline-flex min-h-11 max-w-full items-center justify-center gap-1 rounded-xl border border-navy-header/15 bg-white px-2.5 py-1.5 text-xs font-semibold leading-tight text-[#001F3F] shadow-soft transition hover:border-navy-header/25 hover:bg-brand-cream active:scale-[0.99]"
+            className="inline-flex min-h-9 max-w-full items-center justify-center gap-1 rounded-xl border border-navy-header/15 bg-white px-2 py-1 text-[11px] font-semibold leading-tight text-[#001F3F] shadow-soft transition hover:border-navy-header/25 hover:bg-brand-cream active:scale-[0.99]"
           >
             <span aria-hidden>←</span>
             חזרה לשינוי תנאי החיפוש
           </Link>
         </div>
-      </div>
+      </header>
 
       {showWait ? (
         authRetryExhausted && !signedIn ? (
@@ -301,10 +303,8 @@ function ParentSearchResultsInner() {
 
       {showContent ? (
         <>
-          {listLoading ? (
-            <p className="px-1 text-right text-sm text-slate-600">טוען תוצאות…</p>
-          ) : (
-            <section className="space-y-3 px-1">
+          {listLoading ? null : (
+            <section className="space-y-2 px-1">
               {visibleSearchError ? (
                 <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-right text-sm text-rose-900">
                   {visibleSearchError}
@@ -326,23 +326,12 @@ function ParentSearchResultsInner() {
                   key={searchKey}
                   filters={broadcastFilters}
                   returnPath={parentSearchResultsPath(broadcastFilters)}
-                  onSent={async () => {
-                    if (!broadcastFilters) return 0;
-                    router.replace(parentSearchResultsPath(broadcastFilters));
-                    return loadGrantedPhones(sittersRef.current);
-                  }}
                 />
               ) : null}
 
-              <div id={SEARCH_BROADCAST_RESULTS_ANCHOR}>
+              <div id={SEARCH_BROADCAST_RESULTS_ANCHOR} className="space-y-2">
               {sitters.map((s) => (
-                <PublicSitterSearchCardLink
-                  key={s.id}
-                  sitter={s}
-                  query={searchQuery}
-                  grantedPhone={grantedPhones[s.id] ?? null}
-                  phoneContext={phoneContextBySitter[s.id]}
-                />
+                <PublicSitterSearchCardLink key={s.id} sitter={s} query={searchQuery} grantedPhone={grantedPhones[s.id] ?? null} phoneContext={phoneContextBySitter[s.id]} />
               ))}
               </div>
             </section>

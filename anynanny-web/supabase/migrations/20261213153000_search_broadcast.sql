@@ -7,19 +7,22 @@
 --
 -- The same search may be sent again when the client supplies a new
 -- idempotency key. A retry of the same key returns the original row and does
--- not notify, grant a phone, or consume another daily slot.
+-- not notify or consume another daily slot.
 -- A parent may create at most 3 broadcasts on one Asia/Jerusalem day.
 -- The cap is taken under a parent advisory lock so concurrent submits cannot
 -- pass it. Introductory inquiries and bookings are not part of this count.
 --
--- Phone grant expiration is stored on the broadcast:
---   least(requested shift start, created_at + 72 hours)
--- contact_phone_access_state honors that timestamp.
+-- The broadcast closes at the earlier of the requested shift start and
+-- created_at plus 72 hours. After that, recipients cannot respond.
+-- A broadcast does not grant phone access. This migration does not modify
+-- public.contact_phone_access_state, its permissions, owner, or comment.
 --
 -- Does not insert broadcast_alerts and does not reopen AnyNanny NOW.
 -- Does not store a street address or a phone number.
 --
 -- Not applied to Production by this change.
+-- preview_search_broadcast and submit_search_broadcast stay refused until
+-- an owner sets search_broadcast_activation.enabled = true.
 
 create table if not exists public.search_broadcasts (
   id uuid primary key default gen_random_uuid(),
@@ -51,7 +54,7 @@ comment on column public.search_broadcasts.excluded_verified_parent_count is
   'Sitters who matched the search and were otherwise eligible, excluded only because they accept requests from identity-verified parents and this parent is not verified.';
 
 comment on column public.search_broadcasts.expires_at is
-  'Broadcast phone grant ends at the earlier of the requested shift start and created_at plus 72 hours.';
+  'Recipients can respond until the earlier of the requested shift start and created_at plus 72 hours. This timestamp does not grant phone access.';
 
 alter table public.search_broadcasts
   add column if not exists excluded_verified_parent_count integer not null default 0;
@@ -115,7 +118,7 @@ create table if not exists public.search_broadcast_recipients (
 );
 
 comment on table public.search_broadcast_recipients is
-  'Sitters who were eligible for one search broadcast. The parent phone grant reads this table together with search_broadcasts.expires_at. It does not store phone numbers.';
+  'Sitters who were eligible for one search broadcast. A row here does not grant phone access and does not store a phone number.';
 
 create index if not exists search_broadcast_recipients_parent_sitter_idx
   on public.search_broadcast_recipients (parent_id, sitter_id);
@@ -141,6 +144,43 @@ revoke all on table public.search_broadcasts from public, anon, authenticated, s
 revoke all on table public.search_broadcast_recipients from public, anon, authenticated, service_role;
 grant select on table public.search_broadcasts to authenticated;
 grant select on table public.search_broadcast_recipients to authenticated;
+
+-- Release gate. Disabled until an owner turns it on after the app is deployed.
+-- Clients, including service_role, cannot read or update this row.
+create table if not exists public.search_broadcast_activation (
+  id integer primary key,
+  enabled boolean not null default false,
+  updated_at timestamptz not null default pg_catalog.now(),
+  constraint search_broadcast_activation_singleton check (id = 1)
+);
+
+insert into public.search_broadcast_activation (id, enabled)
+values (1, false)
+on conflict (id) do nothing;
+
+comment on table public.search_broadcast_activation is
+  'Owner-only switch. enabled stays false until Search Broadcast is released. Preview and submit refuse while it is false.';
+
+revoke all on table public.search_broadcast_activation from public, anon, authenticated, service_role;
+
+create or replace function public.search_broadcast_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (select activation.enabled from public.search_broadcast_activation activation where activation.id = 1),
+    false
+  );
+$$;
+
+comment on function public.search_broadcast_enabled() is
+  'True only after an owner enables Search Broadcast. Not a client API.';
+
+revoke all on function public.search_broadcast_enabled()
+  from public, anon, authenticated, service_role;
 
 drop function if exists public.search_broadcast_match_sitter_ids(
   uuid, text, timestamptz, timestamptz, int, numeric, text, numeric, text, text, boolean, boolean
@@ -311,6 +351,10 @@ begin
     return public.search_broadcast_result(false, 'suspended', 0, 0, null);
   end if;
 
+  if not public.search_broadcast_enabled() then
+    return public.search_broadcast_result(false, 'disabled', 0, 0, null);
+  end if;
+
   if p_start_time is null
      or p_end_time is null
      or p_end_time <= p_start_time
@@ -438,6 +482,24 @@ begin
        and nullif(btrim(coalesce(p_search_nanny_id, '')), '') is null
      ) then
     return public.search_broadcast_result(false, 'invalid', 0, 0, null);
+  end if;
+
+  if not public.search_broadcast_enabled() then
+    select broadcast.*
+      into v_existing
+    from public.search_broadcasts broadcast
+    where broadcast.parent_id = v_parent
+      and broadcast.idempotency_key = v_key;
+    if found then
+      return public.search_broadcast_result(
+        true,
+        'idempotent_replay',
+        v_existing.recipient_count,
+        v_existing.excluded_verified_parent_count,
+        v_existing.id
+      );
+    end if;
+    return public.search_broadcast_result(false, 'disabled', 0, 0, null);
   end if;
 
   -- One parent at a time. Released on commit or rollback. Other parents are not locked.
@@ -570,9 +632,15 @@ begin
   select
     sitter_id,
     'search_broadcast',
-    'פנייה מחיפוש',
-    'משפחה פנתה אליך יחד עם בייביסיטריות שמתאימות לחיפוש שלה.',
-    jsonb_build_object('broadcast_id', v_id),
+    'הורה באזור שלך מחפש בייביסיטר!',
+    'התקבלה פנייה מהורה שתנאי החיפוש שלו תואמים לפרופיל ולזמינות שלך.',
+    jsonb_strip_nulls(jsonb_build_object(
+      'broadcast_id', v_id,
+      'city', nullif(btrim(coalesce(p_search_city, '')), ''),
+      'booking_date', to_char((p_start_time at time zone 'Asia/Jerusalem'), 'YYYY-MM-DD'),
+      'start_time', to_char((p_start_time at time zone 'Asia/Jerusalem'), 'HH24:MI'),
+      'end_time', to_char((p_end_time at time zone 'Asia/Jerusalem'), 'HH24:MI')
+    )),
     v_id::text
   from unnest(v_ids) as sitter_id
   on conflict (user_id, kind, dedupe_key) where dedupe_key is not null
@@ -595,140 +663,11 @@ grant execute on function public.submit_search_broadcast(
 ) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- Phone grant. Inquiry and booking grants stay ahead of every later check.
--- A finished shift still denies before a broadcast can grant, so a broadcast
--- does not reopen completion_window_not_approved. A broadcast grant also
--- requires phone_disclosure_immediate_allowed at reveal time (off, test, or
--- on). Submission still notifies recipients without reading that switch.
--- ---------------------------------------------------------------------------
-create or replace function public.contact_phone_access_state(p_sitter_id uuid)
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path = public
-as $$
-declare
-  v_parent uuid := auth.uid();
-  v_inquiry uuid;
-  v_booking uuid;
-  v_parent_allowed boolean;
-  v_immediate boolean;
-begin
-  if v_parent is null or p_sitter_id is null or v_parent = p_sitter_id then
-    return jsonb_build_object('granted', false, 'reason', 'not_authorized', 'inquiry_id', null, 'booking_id', null);
-  end if;
-
-  if not exists (
-    select 1 from public.profiles p where p.id = v_parent and p.role = 'parent'
-  ) then
-    return jsonb_build_object('granted', false, 'reason', 'not_parent', 'inquiry_id', null, 'booking_id', null);
-  end if;
-
-  if public.is_blocked_pair(v_parent, p_sitter_id) then
-    return jsonb_build_object('granted', false, 'reason', 'blocked', 'inquiry_id', null, 'booking_id', null);
-  end if;
-
-  if public.is_account_suspended(v_parent) or public.is_account_suspended(p_sitter_id) then
-    return jsonb_build_object('granted', false, 'reason', 'suspended', 'inquiry_id', null, 'booking_id', null);
-  end if;
-
-  v_parent_allowed := public.sitter_accepts_parent_request(p_sitter_id, v_parent);
-  v_immediate := public.phone_disclosure_immediate_allowed(v_parent, p_sitter_id);
-
-  select q.id
-    into v_inquiry
-  from public.introductory_inquiries q
-  where q.parent_id = v_parent
-    and q.sitter_id = p_sitter_id
-    and (
-      q.status = 'acknowledged'
-      or (
-        v_immediate
-        and q.status = 'open'
-        and q.expires_at > pg_catalog.now()
-        and v_parent_allowed
-      )
-    )
-  order by q.created_at asc
-  limit 1;
-
-  if v_inquiry is not null then
-    return jsonb_build_object('granted', true, 'reason', 'inquiry', 'inquiry_id', v_inquiry, 'booking_id', null);
-  end if;
-
-  select b.id
-    into v_booking
-  from public.bookings b
-  where b.parent_id = v_parent
-    and b.sitter_id = p_sitter_id
-    and (
-      b.status in ('approved', 'sitter_started', 'parent_started', 'sitter_ended')
-      or (v_immediate and b.status = 'pending' and v_parent_allowed)
-    )
-  order by b.created_at asc
-  limit 1;
-
-  if v_booking is not null then
-    return jsonb_build_object('granted', true, 'reason', 'booking', 'inquiry_id', null, 'booking_id', v_booking);
-  end if;
-
-  if exists (
-    select 1
-    from public.bookings b
-    where b.parent_id = v_parent
-      and b.sitter_id = p_sitter_id
-      and b.status in (
-        'completed',
-        'awaiting_missed_shift_reason',
-        'did_not_occur',
-        'happened_unverified',
-        'missed_shift_disputed'
-      )
-  ) then
-    return jsonb_build_object(
-      'granted', false,
-      'reason', 'completion_window_not_approved',
-      'inquiry_id', null,
-      'booking_id', null
-    );
-  end if;
-
-  if v_immediate and v_parent_allowed and exists (
-    select 1
-    from public.search_broadcast_recipients recipient
-    join public.search_broadcasts broadcast
-      on broadcast.id = recipient.broadcast_id
-     and broadcast.parent_id = recipient.parent_id
-    where recipient.parent_id = v_parent
-      and recipient.sitter_id = p_sitter_id
-      and broadcast.expires_at > pg_catalog.now()
-  ) then
-    return jsonb_build_object(
-      'granted', true,
-      'reason', 'search_broadcast',
-      'inquiry_id', null,
-      'booking_id', null
-    );
-  end if;
-
-  return jsonb_build_object('granted', false, 'reason', 'none', 'inquiry_id', null, 'booking_id', null);
-end;
-$$;
-
-comment on function public.contact_phone_access_state(uuid) is
-  'Parent-only grant for one sitter. Acknowledged inquiries and approved or active bookings grant in every mode. A finished shift denies before a search-broadcast grant, so the broadcast does not reopen that denial. A search-broadcast recipient row grants only when phone_disclosure_immediate_allowed is true at this call and expires_at is still in the future. Open inquiries and pending bookings use that same switch. Block, suspension, and only_verified_parents deny. Does not read or return a phone number.';
-
-revoke all on function public.contact_phone_access_state(uuid) from public;
-revoke all on function public.contact_phone_access_state(uuid) from anon;
-revoke all on function public.contact_phone_access_state(uuid) from service_role;
-grant execute on function public.contact_phone_access_state(uuid) to authenticated;
-
--- ---------------------------------------------------------------------------
 -- Response lifecycle adapted from AnyNanny NOW.
 -- Responses live on search_broadcast_responses, not broadcast_responses,
 -- because the NOW deactivation trigger rejects new legacy response rows.
--- A response does not create a booking, an inquiry, or a broadcast_alerts row.
+-- A response does not create a booking, an inquiry, or a broadcast_alerts row,
+-- and it does not grant phone access.
 -- ---------------------------------------------------------------------------
 create table if not exists public.search_broadcast_responses (
   broadcast_id uuid not null references public.search_broadcasts (id) on delete cascade,
@@ -774,6 +713,9 @@ declare
   v_sitter uuid := auth.uid();
   v_parent uuid;
   v_expires timestamptz;
+  v_criteria jsonb;
+  v_start timestamptz;
+  v_end timestamptz;
   v_decision text := lower(btrim(coalesce(p_decision, '')));
   v_existing_decision text;
 begin
@@ -814,8 +756,8 @@ begin
     );
   end if;
 
-  select broadcast.parent_id, broadcast.expires_at
-    into v_parent, v_expires
+  select broadcast.parent_id, broadcast.expires_at, broadcast.criteria
+    into v_parent, v_expires, v_criteria
   from public.search_broadcasts broadcast
   where broadcast.id = p_broadcast_id;
 
@@ -855,22 +797,42 @@ begin
     p_broadcast_id, v_sitter, v_parent, v_decision
   );
 
+  v_start := nullif(v_criteria->>'start_time', '')::timestamptz;
+  v_end := nullif(v_criteria->>'end_time', '')::timestamptz;
+
   insert into public.notifications (
     user_id, kind, title, body, payload, dedupe_key
   ) values (
     v_parent,
     'search_broadcast_response',
-    case when v_decision = 'interested' then 'בייביסיטרית מעוניינת' else 'הפנייה לא רלוונטית' end,
+    case when v_decision = 'interested' then 'יש בייביסיטרית שמעוניינת!' else 'הפנייה לא רלוונטית' end,
     case
       when v_decision = 'interested'
-        then 'בייביסיטרית עדכנה שהיא מעוניינת. אפשר להמשיך בפנייה אישית או בבקשת משמרת. אין התחייבות ואין משמרת חדשה.'
+        then 'הבייביסיטרית הגיבה בחיוב לפנייה שלך וציינה שהיא פנויה ומעוניינת.'
       else 'בייביסיטרית עדכנה שהפנייה אינה רלוונטית עבורה. אין משמרת חדשה.'
     end,
-    jsonb_build_object(
+    jsonb_strip_nulls(jsonb_build_object(
       'broadcast_id', p_broadcast_id,
       'sitter_id', v_sitter,
-      'decision', v_decision
-    ),
+      'decision', v_decision,
+      'booking_date', case
+        when v_decision = 'interested' and v_start is not null
+          then to_char((v_start at time zone 'Asia/Jerusalem'), 'YYYY-MM-DD')
+      end,
+      'end_booking_date', case
+        when v_decision = 'interested' and v_end is not null
+          then to_char((v_end at time zone 'Asia/Jerusalem'), 'YYYY-MM-DD')
+      end,
+      'start_time', case
+        when v_decision = 'interested' and v_start is not null
+          then to_char((v_start at time zone 'Asia/Jerusalem'), 'HH24:MI')
+      end,
+      'end_time', case
+        when v_decision = 'interested' and v_end is not null
+          then to_char((v_end at time zone 'Asia/Jerusalem'), 'HH24:MI')
+      end,
+      'expires_at', case when v_decision = 'interested' then v_expires end
+    )),
     p_broadcast_id::text || ':' || v_sitter::text
   );
 
@@ -883,7 +845,7 @@ end;
 $$;
 
 comment on function public.respond_search_broadcast(uuid, text) is
-  'Authorized recipient only. One interested or declined reply. No arrival time. Notifies the parent. Does not create a booking, inquiry, or broadcast_alerts row, and does not reveal an address.';
+  'Authorized recipient only. One interested or declined reply. No arrival time. Notifies the parent with the responding sitter id. Does not create a booking, inquiry, or broadcast_alerts row, and does not grant phone access.';
 
 revoke all on function public.respond_search_broadcast(uuid, text)
   from public, anon, authenticated, service_role;

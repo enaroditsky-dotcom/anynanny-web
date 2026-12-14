@@ -37,7 +37,7 @@ export function MaskedSitterPhone({
       }}
       className={
         variant === "search"
-          ? "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-right transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#001F3F]"
+          ? "inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-right transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#001F3F]"
           : "inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-right transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#001F3F]"
       }
     >
@@ -60,7 +60,7 @@ export function MaskedSitterPhone({
 
   if (variant === "search") {
     return (
-      <div className="mt-1.5">
+      <div className="min-w-0">
         {button}
         {note}
       </div>

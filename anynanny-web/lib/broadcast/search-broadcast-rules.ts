@@ -3,8 +3,6 @@ import { parentIdentityVerificationHref } from "@/lib/trust/request-recipient-fi
 /** Successful search broadcasts allowed for one parent on one Asia/Jerusalem day. */
 export const SEARCH_BROADCAST_DAILY_LIMIT = 3;
 
-export const SEARCH_BROADCAST_PHONE_GRANT_MS = 72 * 60 * 60 * 1000;
-
 export const SEARCH_BROADCAST_RESULTS_ANCHOR = "parent-search-sitter-results";
 
 export const SEARCH_BROADCAST_VERIFICATION_TITLE = "אימות זהות פותח יותר אפשרויות";
@@ -45,29 +43,9 @@ export function isSearchBroadcastIdempotencyKey(value: string | null | undefined
   return IDEMPOTENCY_KEY.test(String(value ?? "").trim());
 }
 
-/**
- * Earlier of the requested shift start and 72 hours after the broadcast was created.
- * The database stores this instant and contact_phone_access_state compares it to now().
- */
-export function searchBroadcastPhoneExpiresAt(shiftStart: Date, createdAt: Date): Date {
-  const cap = new Date(createdAt.getTime() + SEARCH_BROADCAST_PHONE_GRANT_MS);
-  return shiftStart.getTime() <= cap.getTime() ? new Date(shiftStart.getTime()) : cap;
-}
-
-export function searchBroadcastPhoneGrantActive(expiresAt: Date, now: Date): boolean {
-  return expiresAt.getTime() > now.getTime();
-}
-
-/**
- * The send confirmation mentions visible numbers only after contact-phone
- * reveal returned at least one. Immediate disclosure off, test for a
- * non-participant, expiry, and a finished-shift denial all reveal nothing
- * from the broadcast itself, so the second sentence stays off.
- */
-export function searchBroadcastSentMessage(recipientCount: number, revealedPhoneCount: number): string {
-  const sent = `הפנייה נשלחה ל-${recipientCount} בייביסיטריות.`;
-  if (revealedPhoneCount > 0) return `${sent} מספרי הטלפון הזמינים מוצגים בכרטיסים.`;
-  return sent;
+/** Success copy. A broadcast does not reveal phone numbers. */
+export function searchBroadcastSentMessage(recipientCount: number): string {
+  return `הפנייה נשלחה ל-${recipientCount} בייביסיטריות.`;
 }
 
 export type BroadcastSubmissionDecision =
@@ -79,7 +57,7 @@ export type BroadcastSubmissionDecision =
 
 /**
  * Decision order enforced inside submit_search_broadcast after the parent lock is held.
- * Replay does not insert, notify, grant a phone, or consume another daily slot.
+ * Replay does not insert, notify, or consume another daily slot.
  */
 export function broadcastSubmissionDecision(input: {
   idempotentReplay: boolean;

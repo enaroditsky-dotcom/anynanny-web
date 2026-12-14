@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { AuthRetryStatus } from "@/lib/auth/use-online-retry-nonce";
 import {
@@ -74,10 +74,17 @@ export default function ParentSitterProfileView() {
       ? `/parent/search/results?${resultsQuery}`
       : "/parent/search/results");
   const backLabel = backToBroadcast ? "חזרה לשידור" : "חזרה לחיפוש";
+  const bookingDraft = searchParams.get("intent") === "book" && searchParams.get("draft") === "1";
   const requestedShift = useMemo(
-    () => (fromBroadcast ? null : requestedShiftFromSearchParams(searchParams)),
-    [fromBroadcast, searchParams]
+    () => (fromBroadcast || bookingDraft ? null : requestedShiftFromSearchParams(searchParams)),
+    [fromBroadcast, bookingDraft, searchParams]
   );
+  const draftShift = useMemo(
+    () => (bookingDraft && !fromBroadcast ? requestedShiftFromSearchParams(searchParams) : null),
+    [bookingDraft, fromBroadcast, searchParams]
+  );
+  const startWithInquiry = searchParams.get("intent") === "inquiry";
+  const bookingIntentOpened = useRef(false);
 
   useEffect(() => {
     if (isLoading) return;
@@ -218,6 +225,14 @@ export default function ParentSitterProfileView() {
   const preferredPaymentLabel = preferredReceivingMethodLabel(profile?.payout_preferred_method);
   const ageLabel = formatPublicSitterAgeLabel(profile?.age_years);
 
+  useEffect(() => {
+    if (bookingIntentOpened.current) return;
+    if (searchParams.get("intent") !== "book") return;
+    if (!signedIn || effectiveRole !== "parent" || !sitterId || !profile) return;
+    bookingIntentOpened.current = true;
+    void openBookingOrVerifiedParentBlock();
+  });
+
   async function openBookingOrVerifiedParentBlock() {
     if (bookingGateBusy || !sitterId) return;
     setBookingGateBusy(true);
@@ -282,6 +297,7 @@ export default function ParentSitterProfileView() {
           bookingBusy={bookingGateBusy}
           inquiryStatus={inquiryStatus}
           hasPendingBooking={hasPendingBooking}
+          startWithInquiry={startWithInquiry}
           onSubmitInquiry={async (body) => {
             const response = await fetch("/api/parent/inquiries", {
               method: "POST",
@@ -329,6 +345,7 @@ export default function ParentSitterProfileView() {
         sitterId={sitterId}
         sitterName={displayName}
         requestedShift={requestedShift}
+        draftShift={draftShift}
         onClose={() => setIsBookingModalOpen(false)}
         onSuccess={() => {
           void fetch(`/api/parent/sitter/${encodeURIComponent(sitterId)}/contact-phone`, {

@@ -74,7 +74,8 @@ import {
 } from "@/lib/notifications/operational-card-routes";
 import { INQUIRY_VIEWED_EVENT } from "@/lib/inquiries/messages";
 import { markNotificationsReadBestEffort } from "@/lib/notifications/read-state";
-import { SearchBroadcastResponseActions } from "@/components/sitter/search-broadcast-response-actions";
+import { SearchBroadcastInterestNotice } from "@/components/parent/search-broadcast-interest-notice";
+import { SearchBroadcastIncomingNotice } from "@/components/sitter/search-broadcast-incoming-notice";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { removeRealtimeChannel, subscribePostgresChanges } from "@/lib/supabase/subscribe-postgres-changes";
 
@@ -622,7 +623,7 @@ export function GlobalCoordinationNotifications() {
       dir="rtl"
       aria-live="polite"
     >
-      <div className="pointer-events-none mx-auto flex max-h-[min(38vh,18rem)] w-full max-w-sm flex-col gap-2 overflow-y-auto overscroll-y-contain sm:mx-0 sm:ms-4 sm:me-auto">
+      <div className="pointer-events-none mx-auto flex max-h-[min(70vh,26rem)] w-full max-w-sm flex-col gap-2 overflow-y-auto overscroll-y-contain sm:mx-0 sm:ms-4 sm:me-auto">
         {questionLookupError ? (
           <div className="pointer-events-auto rounded-2xl border border-amber-300 bg-amber-50 p-3 text-right text-sm text-[#001F3F]" role="alert">
             <p>{questionLookupError} השאלה לא סומנה כנענתה.</p>
@@ -650,6 +651,44 @@ export function GlobalCoordinationNotifications() {
           const chatHref = isCoordinationNotificationKind(item.kind)
             ? coordinationChatHref(role, item.payload)
             : null;
+
+          if (item.kind === "search_broadcast" && role === "sitter") {
+            return (
+              <SearchBroadcastIncomingNotice
+                key={item.id}
+                payload={item.payload}
+                onDismiss={() =>
+                  dismissPopup(item.id, {
+                    markRead: broadcastQuestionDismissPersistsRead(item.payload),
+                    kind: item.kind,
+                    dedupeKey: item.dedupe_key
+                  })
+                }
+                onDone={() => dismissPopup(item.id, { markRead: true, kind: item.kind, dedupeKey: item.dedupe_key })}
+              />
+            );
+          }
+
+          if (
+            item.kind === "search_broadcast_response" &&
+            role === "parent" &&
+            String(item.payload.decision ?? "") === "interested"
+          ) {
+            return (
+              <SearchBroadcastInterestNotice
+                key={item.id}
+                payload={item.payload}
+                onDismiss={() =>
+                  dismissPopup(item.id, {
+                    markRead: true,
+                    kind: item.kind,
+                    dedupeKey: item.dedupe_key
+                  })
+                }
+                onNavigate={(href) => void openHref(item, href)}
+              />
+            );
+          }
 
           return (
             <article
@@ -695,20 +734,13 @@ export function GlobalCoordinationNotifications() {
                           פתח צ׳אט
                         </button>
                       ) : null}
-                      {item.kind === "search_broadcast" && role === "sitter" && item.payload.broadcast_id ? (
-                        <SearchBroadcastResponseActions
-                          broadcastId={String(item.payload.broadcast_id)}
-                          onDone={() => dismissPopup(item.id, { markRead: true, kind: item.kind, dedupeKey: item.dedupe_key })}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          className="inline-flex min-h-11 items-center rounded-xl bg-[#001F3F] px-3 text-[12px] font-bold text-white"
-                          onClick={() => void openHref(item, bookingHref)}
-                        >
-                          {operationalCardActionLabel(item.kind, item.payload)}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="inline-flex min-h-11 items-center rounded-xl bg-[#001F3F] px-3 text-[12px] font-bold text-white"
+                        onClick={() => void openHref(item, bookingHref)}
+                      >
+                        {operationalCardActionLabel(item.kind, item.payload)}
+                      </button>
                     </div>
                   </div>
                 </div>
