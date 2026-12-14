@@ -182,7 +182,7 @@ assert.match(ui, /pointer-events-none fixed inset-x-0 top-12 z-\[60\]/);
 assert.match(ui, /data-inquiry-notice-flow="below-header"/);
 assert.doesNotMatch(ui, /data-inquiry-notice-flow="below-header"[\s\S]{0,240}fixed/);
 assert.match(ui, /calc\(3rem \+ env\(safe-area-inset-top, 0px\)\)/);
-assert.match(ui, /max-h-\[min\(38vh,18rem\)\]/);
+assert.match(ui, /max-h-\[min\(70vh,26rem\)\]/);
 assert.match(ui, /h-11 w-11/);
 assert.doesNotMatch(ui, /backdrop|bg-black\//);
 assert.doesNotMatch(ui, /pickParentDashboardBooking|isBookingDueForParentActiveShiftUi/);

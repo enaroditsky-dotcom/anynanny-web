@@ -20,6 +20,12 @@ import {
 } from "@/lib/notifications/introductory-inquiry-notifications";
 import { isOperationalCardsSuppressedRoute } from "@/lib/notifications/operational-card-routes";
 import { readSupabaseErrorMessage } from "@/lib/supabase/postgrest-schema";
+import {
+  SEARCH_BROADCAST_INCOMING_BODY,
+  SEARCH_BROADCAST_INCOMING_TITLE,
+  SEARCH_BROADCAST_INTEREST_BODY,
+  SEARCH_BROADCAST_INTEREST_TITLE
+} from "@/lib/broadcast/search-broadcast";
 
 /** Booking/cancellation coordination events. */
 export const COORDINATION_NOTIFICATION_KINDS = [
@@ -107,7 +113,7 @@ const OPERATIONAL_FALLBACK_TITLE: Record<OperationalCardNotificationKind, string
   missed_shift_clarification: "המשמרת לא התקיימה",
   admin_broadcast: "הודעת מערכת",
   introductory_inquiry: "פניית היכרות",
-  search_broadcast: "פנייה מחיפוש",
+  search_broadcast: "הורה באזור שלך מחפש בייביסיטר!",
   search_broadcast_response: "עדכון לפנייה מחיפוש"
 };
 
@@ -180,6 +186,10 @@ export function globalOperationalNotificationTitle(
   fallbackTitle?: string | null,
   payload?: CanonicalNotificationPayload | null
 ): string {
+  if (kind === "search_broadcast") return SEARCH_BROADCAST_INCOMING_TITLE;
+  if (kind === "search_broadcast_response" && String(payload?.decision ?? "") === "interested") {
+    return SEARCH_BROADCAST_INTEREST_TITLE;
+  }
   if (kind === "introductory_inquiry") {
     return introductoryInquiryNotificationTitle(fallbackTitle, payload);
   }
@@ -267,9 +277,13 @@ export function mapCoordinationNotificationRow(row: Record<string, unknown>): Co
       payload
     ),
     body:
-      kindRaw === "introductory_inquiry"
-        ? introductoryInquiryNotificationBody(row.body != null ? String(row.body) : null, payload)
-        : String(row.body ?? "").trim(),
+      kindRaw === "search_broadcast"
+        ? SEARCH_BROADCAST_INCOMING_BODY
+        : kindRaw === "search_broadcast_response" && String(payload.decision ?? "") === "interested"
+          ? SEARCH_BROADCAST_INTEREST_BODY
+        : kindRaw === "introductory_inquiry"
+          ? introductoryInquiryNotificationBody(row.body != null ? String(row.body) : null, payload)
+          : String(row.body ?? "").trim(),
     payload,
     created_at: String(row.created_at ?? ""),
     read_at: readAt,

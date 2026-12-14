@@ -62,7 +62,7 @@
     "test:parent-search-verified-only": "npx --yes tsx scripts/test-parent-search-verified-only.ts",
     "test:parent-search-filter-restore": "npx --yes tsx scripts/test-parent-search-filter-restore.ts",
     "test:parent-search-future-datetime": "npx --yes tsx scripts/test-parent-search-future-datetime.ts",
-    "test:search-broadcast": "npx --yes tsx scripts/test-search-broadcast.ts && npx --yes tsx scripts/test-search-broadcast-phone-grant.ts && npx --yes tsx scripts/test-search-broadcast-response.ts",
+    "test:search-broadcast": "npx --yes tsx scripts/test-search-broadcast.ts && npx --yes tsx scripts/test-search-broadcast-phone-grant.ts && npx --yes tsx scripts/test-search-broadcast-response.ts && npx --yes tsx scripts/test-search-broadcast-lifecycle.ts",
     "test:long-primary-cta": "npx --yes tsx scripts/test-long-primary-cta.ts",
     "test:logout-button-unplug": "npx --yes tsx scripts/test-logout-button-unplug.ts",
     "test:parent-product-tour": "npx --yes tsx scripts/test-parent-product-tour.ts",

@@ -99,26 +99,12 @@ assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: true, priv
 assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT, /72 שעות|לכל הבייביסיטריות/);
 assert.doesNotMatch(SITTER_PHONE_DISCLOSURE_COPY, /72 שעות|לכל הבייביסיטריות/);
 assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /פנייה אחת לכל הבייביסיטריות/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /נכללה בפועל בנמענות/);
-assert.match(
-  INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14,
-  /במסגרת פנייה כזו, לא יימסר להורה מספר הטלפון של בייביסיטרית שלא נכללה בפועל ברשימת הנמענות המורשות/
-);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /בייביסיטרית שנחסמה/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /חשבון מושעה/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /זהות מאומתת/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /מסירה מיידית מותרת לאותו הורה ולאותה בייביסיטר במועד הצגת המספר/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה פותחת מחדש מסירה שנסגרה/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /תחילת המשמרת המבוקשת ו־72 שעות/);
-assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה מוסרת מספר לבייביסיטרית/);
-assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /תחילת המשמרת המבוקשת ו־72 שעות/);
-assert.match(
-  SITTER_PHONE_DISCLOSURE_COPY_V14,
-  /לפני שליחת פנייה מזכה, ההורה רואה מספר ממוסך\. לאחר פקיעת הרשאת החשיפה, המספר חוזר להיות ממוסך, אלא אם קיימת הרשאת חשיפה תקפה אחרת/
-);
-assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /מסירה מיידית מותרת במועד שבו ההורה מבקש לראות את המספר/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה מוסרת מספר טלפון/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה יוצרת משמרת/);
+assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /72 שעות|נמענות המורשית|מסירה מיידית מותרת לאותו הורה/);
+assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /אינה מוסרת את המספר/);
 assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /מספר שכבר הוצג נשאר אצל ההורה/);
-assert.doesNotMatch(SITTER_PHONE_DISCLOSURE_COPY_V14, /עד אז ההורה רואה מספר ממוסך/);
+assert.doesNotMatch(SITTER_PHONE_DISCLOSURE_COPY_V14, /72 שעות|נמענות המורשית/);
 assert.match(read("components/legal/privacy-policy-document.tsx"), /אינה בתוקף עד פרסומה/);
 assert.match(read("components/sitter/sitter-personal-area.tsx"), /isPrivacyPolicyV14InForce/);
 

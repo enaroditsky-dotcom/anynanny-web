@@ -47,7 +47,8 @@ async function main(): Promise<void> {
       create table public.search_broadcasts (
         id uuid primary key,
         parent_id uuid not null,
-        expires_at timestamptz not null
+        expires_at timestamptz not null,
+        criteria jsonb
       );
       create table public.search_broadcast_recipients (
         broadcast_id uuid not null,
@@ -85,9 +86,14 @@ async function main(): Promise<void> {
         ('${parent}', 'parent'),
         ('${sitter}', 'sitter'),
         ('${outsider}', 'sitter');
-      insert into public.search_broadcasts (id, parent_id, expires_at) values
-        ('${broadcast}', '${parent}', now() + interval '2 hours'),
-        ('${second}', '${parent}', now() + interval '2 hours');
+      insert into public.search_broadcasts (id, parent_id, expires_at, criteria) values
+        (
+          '${broadcast}',
+          '${parent}',
+          now() + interval '2 hours',
+          '{"start_time":"2026-12-20T16:00:00+00","end_time":"2026-12-20T20:00:00+00"}'::jsonb
+        ),
+        ('${second}', '${parent}', now() + interval '2 hours', null);
       insert into public.search_broadcast_recipients (broadcast_id, parent_id, sitter_id) values
         ('${broadcast}', '${parent}', '${sitter}'),
         ('${second}', '${parent}', '${sitter}');
@@ -109,13 +115,26 @@ async function main(): Promise<void> {
     assert.equal(interested.decision, "interested");
     assert.equal(interested.reason, null);
 
-    const notices = await db.query<{ kind: string; body: string }>(
-      `select kind, body from public.notifications where user_id = '${parent}'`
+    const notices = await db.query<{
+      kind: string;
+      title: string;
+      body: string;
+      payload: { sitter_id?: string; decision?: string; booking_date?: string; start_time?: string; end_time?: string } | string;
+    }>(
+      `select kind, title, body, payload from public.notifications where user_id = '${parent}'`
     );
     assert.equal(notices.rows.length, 1);
     assert.equal(notices.rows[0]?.kind, "search_broadcast_response");
-    assert.match(String(notices.rows[0]?.body), /אין התחייבות ואין משמרת חדשה/);
-    assert.doesNotMatch(String(notices.rows[0]?.body), /רחוב|ילדים/);
+    assert.equal(notices.rows[0]?.title, "יש בייביסיטרית שמעוניינת!");
+    assert.equal(notices.rows[0]?.body, "הבייביסיטרית הגיבה בחיוב לפנייה שלך וציינה שהיא פנויה ומעוניינת.");
+    const interestedPayload = notices.rows[0]?.payload;
+    const interestedNotice = typeof interestedPayload === "string" ? JSON.parse(interestedPayload) : interestedPayload;
+    assert.equal(interestedNotice?.sitter_id, sitter);
+    assert.equal(interestedNotice?.decision, "interested");
+    assert.equal(interestedNotice?.booking_date, "2026-12-20");
+    assert.equal(interestedNotice?.start_time, "18:00");
+    assert.equal(interestedNotice?.end_time, "22:00");
+    assert.doesNotMatch(JSON.stringify(interestedNotice), /phone|רחוב|ילדים/);
 
     const replay = await asUser<{ ok: boolean; reason: string }>(
       sitter,
@@ -176,6 +195,11 @@ async function main(): Promise<void> {
     );
     assert.equal(declined.ok, true);
     assert.equal(declined.decision, "declined");
+    const declinedNotice = await db.query<{ title: string }>(
+      `select title from public.notifications where user_id = '${parent}' and payload->>'decision' = 'declined'`
+    );
+    assert.equal(declinedNotice.rows.length, 1);
+    assert.notEqual(declinedNotice.rows[0]?.title, "יש בייביסיטרית שמעוניינת!");
 
     const fourth = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     await db.exec(`

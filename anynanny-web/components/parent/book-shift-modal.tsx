@@ -11,6 +11,7 @@ import { dispatchNewBookingCreated } from "@/lib/bookings/new-booking-reset";
 import {
   formatRequestedShiftDateLabel,
   formatRequestedShiftTimeRange,
+  formatShiftClock,
   validateRequestedShiftWindow,
   type RequestedShiftWindow
 } from "@/lib/bookings/requested-shift";
@@ -35,6 +36,11 @@ export type BookShiftModalProps = {
    * and booking insert uses these exact timestamps.
    */
   requestedShift?: RequestedShiftWindow | null;
+  /**
+   * Editable starting values. Ignored when requestedShift is set.
+   * Submission still runs the existing window validation.
+   */
+  draftShift?: RequestedShiftWindow | null;
   onClose: () => void;
   onSuccess?: (bookingId: string) => void;
 };
@@ -46,6 +52,7 @@ export function BookShiftModal({
   sitterId,
   sitterName,
   requestedShift = null,
+  draftShift = null,
   onClose,
   onSuccess
 }: BookShiftModalProps) {
@@ -146,8 +153,22 @@ export function BookShiftModal({
     if (!open) {
       return;
     }
-    resetForm();
-  }, [open, resetForm]);
+    if (lockedShift || !draftShift) {
+      resetForm();
+      return;
+    }
+    const start = formatShiftClock(draftShift.startIso);
+    const end = formatShiftClock(draftShift.endIso);
+    setBookingDate(draftShift.startDate);
+    setEndBookingDate(draftShift.endDate);
+    setStartHour(start.slice(0, 2));
+    setStartMinute(start.slice(3, 5));
+    setEndHour(end.slice(0, 2));
+    setEndMinute(end.slice(3, 5));
+    setError(null);
+    setSuccess(false);
+    setBusy(false);
+  }, [open, lockedShift, draftShift, resetForm]);
 
   const handleClose = useCallback(() => {
     if (busy) {

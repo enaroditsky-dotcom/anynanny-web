@@ -59,9 +59,9 @@ function resolveCardServiceKinds(sitter: PublicSitterSearchCard): ExpertServiceK
 
 function SearchCardRatingBox({ sitter }: { sitter: PublicSitterSearchCard }) {
   return (
-    <div className="flex shrink-0 flex-col items-center gap-0.5 rounded-2xl bg-amber-50 px-3 py-2 ring-1 ring-amber-200/80 whitespace-nowrap">
-      <Star className="h-5 w-5 fill-amber-400 text-amber-500" aria-hidden />
-      <span className="whitespace-nowrap text-sm font-bold tabular-nums text-amber-950">
+    <div className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 ring-1 ring-amber-200/80">
+      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden />
+      <span className="max-w-[5.5rem] text-center text-[11px] font-bold leading-tight tabular-nums text-amber-950">
         {formatSearchCardRatingLine(sitter)}
       </span>
     </div>
@@ -85,48 +85,53 @@ function SearchCardFacts({
   serviceAreas: string;
   rateLabel: string;
 }) {
+  const rateMissing = rateLabel === "מחיר לא צוין";
   return (
     <>
-      <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
+      <div className="mt-1 flex flex-wrap items-center justify-start gap-1">
         {serviceKinds.map((kind) => (
-          <ExpertServiceBadge key={kind} kind={kind} />
+          <ExpertServiceBadge key={kind} kind={kind} className="px-2 py-0 text-[11px]" />
         ))}
         <span
-          className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-900 ring-1 ring-sky-200/80"
+          className="rounded-full bg-sky-50 px-2 py-0 text-[11px] font-semibold text-sky-900 ring-1 ring-sky-200/80"
           dir="rtl"
         >
           {experienceLabel}
         </span>
         {!isExpertCard ? (
-          <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-900 ring-1 ring-violet-200/80">
+          <span className="rounded-full bg-violet-50 px-2 py-0 text-[11px] font-semibold text-violet-900 ring-1 ring-violet-200/80">
             {transportBadgeLabel(hasCar)}
           </span>
         ) : null}
+        <span
+          className={`rounded-full px-2 py-0.5 text-sm font-bold ${
+            rateMissing ? "bg-slate-50 text-slate-500" : "bg-[#001F3F]/5 text-[#001F3F] ring-1 ring-[#001F3F]/15"
+          }`}
+          dir="rtl"
+        >
+          {rateLabel}
+        </span>
       </div>
       {languagesLabel ? (
-        <p className="mt-1.5 text-sm font-semibold text-[#001F3F]" dir="rtl">
+        <p className="mt-1 text-xs font-semibold leading-snug text-[#001F3F]" dir="rtl">
           <span className="font-bold text-slate-700">שפות: </span>
           {languagesLabel}
         </p>
       ) : null}
-      <p className="mt-1.5 text-xs text-slate-600 unicode-bidi-isolate" dir="rtl">
+      <p className="mt-0.5 text-xs leading-snug text-slate-600 unicode-bidi-isolate" dir="rtl">
         <span className="font-semibold text-slate-700">אזורי שירות: </span>
         <span>{serviceAreas}</span>
-      </p>
-      <p
-        className={`mt-1.5 text-sm font-semibold ${rateLabel === "מחיר לא צוין" ? "text-slate-500" : "text-navy-800"}`}
-        dir="rtl"
-      >
-        {rateLabel}
       </p>
     </>
   );
 }
 
 function SearchCardBio({ bio }: { bio: string | null }) {
+  const excerpt = bioExcerpt(bio);
+  if (!excerpt) return null;
   return (
-    <p className="mt-1.5 line-clamp-3 text-sm leading-snug text-slate-700" dir="rtl">
-      {bioExcerpt(bio) || "—"}
+    <p className="mt-1 line-clamp-3 text-xs leading-snug text-slate-700" dir="rtl">
+      {excerpt}
     </p>
   );
 }
@@ -168,81 +173,48 @@ export function PublicSitterSearchCardLink({
     serviceAreas,
     rateLabel
   };
-  const lockedPhone = () =>
-    grantedPhone ? (
-      <div className="mt-1.5">
-        <GrantedSitterPhone phone={grantedPhone} />
-      </div>
-    ) : (
-      <MaskedSitterPhone variant="search" maskedPhone={sitter.masked_phone ?? null} phoneContext={phoneContext} />
-    );
+  const phone = grantedPhone ? (
+    <GrantedSitterPhone phone={grantedPhone} />
+  ) : (
+    <MaskedSitterPhone variant="search" maskedPhone={sitter.masked_phone ?? null} phoneContext={phoneContext} />
+  );
 
   return (
-    <article className="overflow-x-hidden rounded-2xl border border-navy-header/12 bg-white p-3 shadow-soft transition hover:border-navy-header/25 hover:shadow-md">
-      <div className="sm:hidden" dir="rtl">
+    <article className="overflow-x-hidden rounded-2xl border border-navy-header/12 bg-white p-2.5 shadow-soft transition hover:border-navy-header/25 hover:shadow-md">
+      <div dir="rtl">
         <Link href={profileHref} className="block overflow-x-hidden active:scale-[0.99]">
-          <div className="flex min-w-0 items-start justify-between gap-2 overflow-x-hidden">
-            <div className="min-w-0 flex-1 overflow-hidden text-right">
-              <p className="line-clamp-2 min-w-0 max-w-full overflow-hidden break-words text-[2rem] font-bold leading-tight text-[#001F3F]">
-                {title}
-              </p>
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <div className="min-w-0 flex-1 text-right">
+              <p className="break-words text-lg font-bold leading-tight text-[#001F3F]">{title}</p>
               {sitter.nanny_serial ? (
-                <p className="mt-0.5 truncate whitespace-nowrap text-xs font-medium text-slate-500">
-                  {sitter.nanny_serial}
-                </p>
+                <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">{sitter.nanny_serial}</p>
               ) : null}
             </div>
-            <div className="flex shrink-0 flex-col items-stretch gap-1.5 self-start">
+            <div className="flex shrink-0 items-center gap-1 self-start">
               <SearchCardRatingBox sitter={sitter} />
               {sitter.identity_verified ? (
                 <VerifiedUserBadge
                   size="xs"
                   stacked
-                  className="w-full justify-center overflow-hidden"
+                  className="justify-center overflow-hidden"
                   label={VERIFIED_IDENTITY_LABEL}
                 />
               ) : null}
             </div>
           </div>
-          <div className="mt-2 min-w-0 overflow-x-hidden">
-            <SearchCardFacts {...facts} />
-          </div>
-        </Link>
-        {lockedPhone()}
-        <Link href={profileHref} className="block">
+          <SearchCardFacts {...facts} />
           <SearchCardBio bio={sitter.bio} />
         </Link>
-      </div>
-
-      <div className="hidden flex-row-reverse items-start justify-between gap-3 sm:flex">
-        <div className="min-w-0 flex-1 text-right">
-          <Link href={profileHref} className="block">
-            <p className="text-base font-bold text-[#001F3F]">{title}</p>
-            {sitter.nanny_serial ? (
-              <p className="mt-0.5 text-xs font-medium text-slate-500">{sitter.nanny_serial}</p>
-            ) : null}
-            <SearchCardFacts {...facts} />
-          </Link>
-          {lockedPhone()}
-          <Link href={profileHref} className="block">
-            <SearchCardBio bio={sitter.bio} />
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">{phone}</div>
+          <Link
+            href={profileHref}
+            className="ms-auto inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-emerald-700"
+          >
+            פרופיל וחוות דעת
           </Link>
         </div>
-        <Link href={profileHref} className="flex shrink-0 flex-col items-stretch gap-1.5 self-start">
-          <SearchCardRatingBox sitter={sitter} />
-          {sitter.identity_verified ? (
-            <VerifiedUserBadge
-              size="xs"
-              stacked
-              className="w-full justify-center overflow-hidden"
-              label={VERIFIED_IDENTITY_LABEL}
-            />
-          ) : null}
-        </Link>
       </div>
-      <Link href={profileHref} className="mt-2 block text-right text-xs font-semibold text-emerald-700">
-        פרופיל וחוות דעת ←
-      </Link>
     </article>
   );
 }
