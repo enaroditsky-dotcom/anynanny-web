@@ -467,7 +467,7 @@ assert.match(read("lib/legal/inquiry-phone-disclosure.ts"), /אינה מוסרת
 assert.doesNotMatch(read("lib/legal/inquiry-phone-disclosure.ts"), /72 שעות/);
 assert.equal(PRIVACY_POLICY_V13_RELEASE.published, true);
 assert.match(read("lib/legal/privacy-release.ts"), /PRIVACY_POLICY_V14_RELEASE/);
-assert.match(read("lib/legal/privacy-release.ts"), /published: false/);
+assert.match(read("lib/legal/privacy-release.ts"), /publicationDateLabel: "14 בדצמבר 2026"/);
 assert.equal(SEARCH_BROADCAST_ANALYTICS_AVAILABLE, false);
 assert.match(SEARCH_BROADCAST_ANALYTICS_LIMITATION, /contact_events/);
 assert.doesNotMatch(read("lib/broadcast/search-broadcast-analytics.ts"), /posthog|gtag|plausible/);

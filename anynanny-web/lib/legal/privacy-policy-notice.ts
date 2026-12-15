@@ -23,7 +23,7 @@ export function shouldShowPrivacyPolicyV12Notice(input: {
   return input.privacyVersion?.trim() !== PRIVACY_POLICY_V12_VERSION;
 }
 
-/** Prepared for version 1.4. Inactive while that version is unpublished. Dismissal is not consent. */
+/** Shown after version 1.4 is published. Dismissal is not consent. */
 export function shouldShowPrivacyPolicyV14Notice(input: {
   inForce: boolean;
   authenticated: boolean;

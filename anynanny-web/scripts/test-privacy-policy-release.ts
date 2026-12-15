@@ -31,12 +31,12 @@ function read(relativePath: string): string {
 assert.equal(PRIVACY_POLICY_RELEASE.published, true);
 assert.equal(PRIVACY_POLICY_RELEASE.publicationDateLabel, "20 בנובמבר 2026");
 assert.equal(isPrivacyPolicyV12InForce(), true);
-assert.equal(acceptedPrivacyDocVersion(), "1.3");
-assert.match(privacyPolicyMetadataDescription(), /גרסה 1\.3\. מועד פרסום: 8 בדצמבר 2026/);
+assert.equal(acceptedPrivacyDocVersion(), "1.4");
+assert.match(privacyPolicyMetadataDescription(), /גרסה 1\.4\. מועד פרסום: 14 בדצמבר 2026/);
 assert.doesNotMatch(privacyPolicyMetadataDescription(), /טרם פורסם/);
 
 const record = createLegalAcceptanceRecord("2026-11-20T00:00:00.000Z");
-assert.equal(record.privacy_version, "1.3");
+assert.equal(record.privacy_version, "1.4");
 assert.equal(record.terms_version, "1.1");
 
 const existing = {
@@ -75,7 +75,7 @@ assert.doesNotMatch(acceptance, /\.update\(patch\).*privacy_version/s);
 assert.equal(PRIVACY_POLICY_V13_RELEASE.published, true);
 assert.equal(PRIVACY_POLICY_V13_RELEASE.publicationDateLabel, "8 בדצמבר 2026");
 assert.equal(isPrivacyPolicyV13InForce(), true);
-assert.equal(acceptedPrivacyDocVersion(), "1.3");
+assert.equal(acceptedPrivacyDocVersion(), "1.4");
 assert.equal(shouldShowPrivacyPolicyV13Notice({ ...existing, inForce: false, privacyVersion: "1.2" }), false);
 assert.equal(shouldShowPrivacyPolicyV13Notice({ ...existing, inForce: true, privacyVersion: "1.2" }), true);
 assert.equal(shouldShowPrivacyPolicyV13Notice({ ...existing, inForce: true, privacyVersion: "1.3" }), false);
@@ -89,22 +89,28 @@ assert.match(notice, /shouldShowPrivacyPolicyV13Notice/);
 assert.match(notice, /אינה הסכמה חדשה/);
 assert.match(shell, /PrivacyPolicyUpdateNotice/);
 
-assert.equal(PRIVACY_POLICY_V14_RELEASE.published, false);
-assert.equal(PRIVACY_POLICY_V14_RELEASE.publicationDateLabel, null);
-assert.equal(isPrivacyPolicyV14InForce(), false);
-assert.equal(acceptedPrivacyDocVersion(), "1.3");
+assert.equal(PRIVACY_POLICY_V14_RELEASE.published, true);
+assert.equal(PRIVACY_POLICY_V14_RELEASE.publicationDateLabel, "14 בדצמבר 2026");
+assert.equal(isPrivacyPolicyV14InForce(), true);
+assert.equal(acceptedPrivacyDocVersion(), "1.4");
 assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: false, privacyVersion: "1.3" }), false);
 assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: true, privacyVersion: "1.3" }), true);
 assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: true, privacyVersion: "1.4" }), false);
+assert.equal(shouldShowPrivacyPolicyV14Notice({ ...existing, inForce: true, privacyVersion: "1.3", dismissed: true }), false);
 assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT, /72 שעות|לכל הבייביסיטריות/);
 assert.doesNotMatch(SITTER_PHONE_DISCLOSURE_COPY, /72 שעות|לכל הבייביסיטריות/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /פנייה אחת לכל הבייביסיטריות/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה מוסרת מספר טלפון/);
-assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה יוצרת משמרת/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /פנייה לכל הבייביסיטריות/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /שליחת פנייה כזו אינה מוסרת מספר טלפון/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /תשובה חיובית של בייביסיטרית לפנייה כזו גם היא אינה מוסרת מספר טלפון/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /אינה אישור משמרת ואינה התחייבות/);
+assert.match(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /מספר הטלפון המלא נמסר רק בפניית היכרות או בבקשת משמרת/);
 assert.doesNotMatch(INQUIRY_PHONE_DISCLOSURE_POLICY_TEXT_V14, /72 שעות|נמענות המורשית|מסירה מיידית מותרת לאותו הורה/);
 assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /אינה מוסרת את המספר/);
+assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /אינה אישור משמרת ואינה התחייבות/);
 assert.match(SITTER_PHONE_DISCLOSURE_COPY_V14, /מספר שכבר הוצג נשאר אצל ההורה/);
 assert.doesNotMatch(SITTER_PHONE_DISCLOSURE_COPY_V14, /72 שעות|נמענות המורשית/);
+assert.match(notice, /אינן מוסרות מספר טלפון, אינן מאשרות משמרת ואינן יוצרות התחייבות/);
+assert.doesNotMatch(notice, /72 שעות|נמענת מורשית|מסירה מיידית/);
 assert.match(read("components/legal/privacy-policy-document.tsx"), /אינה בתוקף עד פרסומה/);
 assert.match(read("components/sitter/sitter-personal-area.tsx"), /isPrivacyPolicyV14InForce/);
 
