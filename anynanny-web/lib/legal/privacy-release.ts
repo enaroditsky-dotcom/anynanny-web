@@ -31,11 +31,11 @@ export const PRIVACY_POLICY_V13_RELEASE: {
 };
 
 /**
- * Version 1.4 is an unpublished draft. A search broadcast does not reveal
- * a phone number. The draft says that, and it stays unpublished.
- * `published` stays false until an explicit activation. A date without
+ * Version 1.4 is published. A search broadcast does not reveal a phone number,
+ * and a positive reply is not a shift or a commitment.
+ * `published` and `publicationDateLabel` change together. A date without
  * publication, or publication without a date, leaves 1.4 inactive.
- * Flipping this does not update existing profile rows and does not require
+ * Publishing does not update existing profile rows and does not require
  * a database migration. privacy_version is free text.
  */
 export const PRIVACY_POLICY_V14_VERSION = "1.4" as const;
@@ -44,8 +44,8 @@ export const PRIVACY_POLICY_V14_RELEASE: {
   published: boolean;
   publicationDateLabel: string | null;
 } = {
-  published: false,
-  publicationDateLabel: null
+  published: true,
+  publicationDateLabel: "14 בדצמבר 2026"
 };
 
 export function isPrivacyPolicyV12InForce(): boolean {
