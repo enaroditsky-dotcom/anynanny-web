@@ -4,13 +4,17 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   applyOperationalEventPopupChange,
+  capLiveOperationalEventPopups,
   GLOBAL_OPERATIONAL_NOTIFICATION_KINDS,
+  mapActionableSearchBroadcastRow,
+  mergeActionableSearchBroadcasts,
   OPERATIONAL_CARD_NOTIFICATION_KINDS,
   OPERATIONAL_EVENT_POPUP_DURATION_MS,
   isGlobalOperationalNotificationKind,
   operationalCardActionLabel,
   shouldAutoDismissOperationalPopup,
-  shouldPresentOperationalEventPopup
+  shouldPresentOperationalEventPopup,
+  type CoordinationNotification
 } from "../lib/notifications/coordination";
 import {
   parseOperationalCardIdSet,
@@ -187,6 +191,26 @@ assert.equal(
     eventType: "INSERT",
     pathname: "/sitter/dashboard",
     kind: "booking_request"
+  }),
+  false
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/sitter/dashboard",
+    kind: "search_broadcast",
+    dedupeKey: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    payload: { broadcast_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }
+  }),
+  true
+);
+assert.equal(
+  shouldPresentOperationalEventPopup({
+    eventType: "INSERT",
+    pathname: "/sitter/profile",
+    kind: "search_broadcast",
+    dedupeKey: "cancel:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    payload: { broadcast_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "cancelled" }
   }),
   false
 );
@@ -370,5 +394,111 @@ assert.doesNotMatch(
 );
 
 assert.doesNotMatch(ui, /ממתין לדירוג|awaiting_sitter_rating|payment_required|manual_payment_reported/);
+
+function searchCard(id: string, broadcastId: string, createdAt: string): CoordinationNotification {
+  return {
+    id,
+    kind: "search_broadcast",
+    title: "הורה באזור שלך מחפש בייביסיטר!",
+    body: "",
+    payload: { broadcast_id: broadcastId, city: "חיפה", booking_date: "2026-12-20", start_time: "18:00", end_time: "22:00" },
+    created_at: createdAt,
+    read_at: null,
+    dedupe_key: broadcastId
+  };
+}
+
+const threeBroadcasts = capLiveOperationalEventPopups([
+  searchCard("n1", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "2026-12-15T10:00:00.000Z"),
+  searchCard("n2", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "2026-12-15T11:00:00.000Z"),
+  searchCard("n3", "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "2026-12-15T12:00:00.000Z"),
+  {
+    id: "book-1",
+    kind: "booking_approved",
+    title: "הבייביסיטר אישרה את המשמרת!",
+    body: "",
+    payload: { booking_id: "b1" },
+    created_at: "2026-12-15T09:00:00.000Z",
+    read_at: null,
+    dedupe_key: "b1"
+  },
+  {
+    id: "book-2",
+    kind: "booking_rejected",
+    title: "עודכן סטטוס בקשת המשמרת",
+    body: "",
+    payload: { booking_id: "b2" },
+    created_at: "2026-12-15T09:01:00.000Z",
+    read_at: null,
+    dedupe_key: "b2"
+  },
+  {
+    id: "book-3",
+    kind: "shift_confirmed",
+    title: "המשמרת אושרה בהצלחה",
+    body: "",
+    payload: { booking_id: "b3" },
+    created_at: "2026-12-15T09:02:00.000Z",
+    read_at: null,
+    dedupe_key: "b3"
+  }
+]);
+assert.equal(threeBroadcasts.filter((row) => row.kind === "search_broadcast").length, 3);
+assert.equal(threeBroadcasts.filter((row) => row.kind !== "search_broadcast").length, 2);
+
+const readStillActionable = mapActionableSearchBroadcastRow({
+  broadcast_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  notification_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  city: "חיפה",
+  booking_date: "2026-12-20",
+  start_time: "18:00",
+  end_time: "22:00",
+  created_at: "2026-12-15T10:00:00.000Z"
+});
+assert.equal(readStillActionable?.read_at, null);
+assert.equal(readStillActionable?.id, "dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+const refreshed = mergeActionableSearchBroadcasts({
+  current: [searchCard("actionable:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "2026-12-15T10:00:00.000Z")],
+  loaded: readStillActionable ? [readStillActionable] : [],
+  dismissedIds: new Set(),
+  closedIds: new Set()
+});
+assert.equal(refreshed.visible.length, 1);
+assert.equal(refreshed.visible[0]?.id, "dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+const dismissed = mergeActionableSearchBroadcasts({
+  current: [],
+  loaded: readStillActionable ? [readStillActionable] : [],
+  dismissedIds: new Set(["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]),
+  closedIds: new Set()
+});
+assert.equal(dismissed.visible.length, 0);
+assert.equal(dismissed.parked.length, 1);
+const answered = mergeActionableSearchBroadcasts({
+  current: [searchCard("n1", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "2026-12-15T10:00:00.000Z")],
+  loaded: [],
+  dismissedIds: new Set(),
+  closedIds: new Set()
+});
+assert.equal(answered.visible.length, 0);
+
+const dashboardInsert = applyOperationalEventPopupChange(
+  [],
+  {
+    eventType: "INSERT",
+    new: {
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      kind: "search_broadcast",
+      title: "הורה באזור שלך מחפש בייביסיטר!",
+      body: "",
+      payload: { broadcast_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+      dedupe_key: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      created_at: "2026-12-15T10:00:00.000Z",
+      read_at: null
+    }
+  },
+  "/sitter/dashboard"
+);
+assert.equal(dashboardInsert.length, 1);
+assert.equal(dashboardInsert[0]?.kind, "search_broadcast");
 
 console.log("global operational notification cards ok");

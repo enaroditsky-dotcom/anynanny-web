@@ -38,12 +38,15 @@ export function SearchBroadcastInterestNotice({
   payload,
   onDismiss,
   onNavigate,
-  preview
+  preview,
+  embedded = false
 }: {
   payload: CanonicalNotificationPayload;
   onDismiss: () => void;
   onNavigate: (href: string) => void;
   preview?: SearchBroadcastInterestPreview;
+  /** Dashboard list. The close control belongs to the notification popup. */
+  embedded?: boolean;
 }) {
   const sitterId = searchBroadcastResponseSitterId(payload);
   const schedule = searchBroadcastResponseSchedule(payload);
@@ -174,14 +177,16 @@ export function SearchBroadcastInterestNotice({
             </button>
           ) : null}
         </div>
-        <button
-          type="button"
-          aria-label="סגור"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-current/70 transition hover:bg-white/70"
-          onClick={onDismiss}
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
+        {embedded ? null : (
+          <button
+            type="button"
+            aria-label="סגור"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-current/70 transition hover:bg-white/70"
+            onClick={onDismiss}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        )}
       </div>
     </article>
   );

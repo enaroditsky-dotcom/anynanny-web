@@ -48,7 +48,8 @@ async function main(): Promise<void> {
         id uuid primary key,
         parent_id uuid not null,
         expires_at timestamptz not null,
-        criteria jsonb
+        criteria jsonb,
+        created_at timestamptz not null default now()
       );
       create table public.search_broadcast_recipients (
         broadcast_id uuid not null,
@@ -62,7 +63,9 @@ async function main(): Promise<void> {
         title text not null,
         body text,
         payload jsonb not null default '{}'::jsonb,
-        dedupe_key text
+        dedupe_key text,
+        read_at timestamptz,
+        created_at timestamptz not null default now()
       );
       create unique index notifications_user_kind_dedupe_uidx
         on public.notifications (user_id, kind, dedupe_key)
@@ -220,6 +223,93 @@ async function main(): Promise<void> {
     );
     assert.equal(afterCancel.ok, false);
     assert.equal(afterCancel.reason, "expired");
+
+    const actionableSql = read("supabase/migrations/20261215120000_search_broadcast_actionable.sql").replace(
+      "notify pgrst, 'reload schema';",
+      ""
+    );
+    const openOne = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const openTwo = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const noticeId = "99999999-9999-4999-8999-999999999999";
+    await db.exec(`
+      insert into public.search_broadcasts (id, parent_id, expires_at, criteria) values
+        ('${openOne}', '${parent}', now() + interval '3 hours', '{"search_city":"חיפה","start_time":"2026-12-20T16:00:00+00","end_time":"2026-12-20T20:00:00+00"}'::jsonb),
+        ('${openTwo}', '${parent}', now() + interval '4 hours', '{"search_city":"תל אביב","start_time":"2026-12-21T16:00:00+00","end_time":"2026-12-21T20:00:00+00"}'::jsonb);
+      insert into public.search_broadcast_recipients (broadcast_id, parent_id, sitter_id) values
+        ('${openOne}', '${parent}', '${sitter}'),
+        ('${openTwo}', '${parent}', '${sitter}');
+      insert into public.notifications (id, user_id, kind, title, body, payload, dedupe_key, read_at)
+      values (
+        '${noticeId}',
+        '${sitter}',
+        'search_broadcast',
+        'הורה באזור שלך מחפש בייביסיטר!',
+        'body',
+        '{"broadcast_id":"${openOne}"}'::jsonb,
+        '${openOne}',
+        now()
+      );
+    `);
+    await db.exec(actionableSql);
+    const actionable = await asUser<Array<{ broadcast_id: string; notification_id: string | null; city: string | null; booking_date: string | null; start_time: string | null }>>(
+      sitter,
+      `select public.list_my_actionable_search_broadcasts() as result`
+    );
+    const actionableIds = actionable.map((row) => row.broadcast_id).sort();
+    assert.deepEqual(actionableIds, [openOne, openTwo].sort());
+    const readRow = actionable.find((row) => row.broadcast_id === openOne);
+    assert.equal(readRow?.notification_id, noticeId);
+    assert.equal(readRow?.city, "חיפה");
+    assert.equal(readRow?.booking_date, "2026-12-20");
+    assert.equal(readRow?.start_time, "18:00");
+    assert.equal(JSON.stringify(actionable).includes("phone"), false);
+
+    const blockedId = "12121212-1212-4121-8121-121212121212";
+    await db.exec(`
+      insert into public.search_broadcasts (id, parent_id, expires_at, criteria)
+      values ('${blockedId}', '${parent}', now() + interval '2 hours', '{"search_city":"חיפה","start_time":"2026-12-20T16:00:00+00","end_time":"2026-12-20T20:00:00+00"}'::jsonb);
+      insert into public.search_broadcast_recipients (broadcast_id, parent_id, sitter_id)
+      values ('${blockedId}', '${parent}', '${sitter}');
+      insert into public.test_blocks (a, b) values ('${parent}', '${sitter}');
+    `);
+    const whileBlocked = await asUser<Array<{ broadcast_id: string }>>(
+      sitter,
+      `select public.list_my_actionable_search_broadcasts() as result`
+    );
+    assert.equal(whileBlocked.some((row) => row.broadcast_id === blockedId), false);
+    assert.equal(whileBlocked.length, 0);
+    await db.exec(`delete from public.test_blocks`);
+    const afterUnblock = await asUser<Array<{ broadcast_id: string }>>(
+      sitter,
+      `select public.list_my_actionable_search_broadcasts() as result`
+    );
+    assert.equal(afterUnblock.length, 3);
+    await db.exec(`delete from public.search_broadcasts where id = '${blockedId}'`);
+
+    const parentList = await asUser<unknown[]>(
+      parent,
+      `select public.list_my_actionable_search_broadcasts() as result`
+    );
+    assert.deepEqual(parentList, []);
+    const outsiderList = await asUser<unknown[]>(
+      outsider,
+      `select public.list_my_actionable_search_broadcasts() as result`
+    );
+    assert.deepEqual(outsiderList, []);
+
+    await db.exec(`update public.search_broadcasts set expires_at = now() - interval '1 minute' where id = '${openTwo}'`);
+    const afterExpiry = await asUser<Array<{ broadcast_id: string }>>(
+      sitter,
+      `select public.list_my_actionable_search_broadcasts() as result`
+    );
+    assert.deepEqual(afterExpiry.map((row) => row.broadcast_id), [openOne]);
+
+    await asUser(sitter, `select public.respond_search_broadcast('${openOne}'::uuid, 'interested') as result`);
+    const afterReply = await asUser<unknown[]>(
+      sitter,
+      `select public.list_my_actionable_search_broadcasts() as result`
+    );
+    assert.deepEqual(afterReply, []);
 
     const bookingTable = await db.query<{ name: string | null }>(
       `select to_regclass('public.bookings')::text as name`

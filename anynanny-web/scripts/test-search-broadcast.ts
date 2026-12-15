@@ -26,6 +26,10 @@ import {
   searchBroadcastRpcArgs
 } from "../lib/broadcast/search-broadcast";
 import {
+  parentSearchBroadcastFacts,
+  summarizeParentSearchBroadcastResponses
+} from "../lib/broadcast/parent-active-search-broadcast";
+import {
   SEARCH_BROADCAST_ANALYTICS_AVAILABLE,
   SEARCH_BROADCAST_ANALYTICS_LIMITATION
 } from "../lib/broadcast/search-broadcast-analytics";
@@ -472,6 +476,64 @@ assert.equal(SEARCH_BROADCAST_ANALYTICS_AVAILABLE, false);
 assert.match(SEARCH_BROADCAST_ANALYTICS_LIMITATION, /contact_events/);
 assert.doesNotMatch(read("lib/broadcast/search-broadcast-analytics.ts"), /posthog|gtag|plausible/);
 assert.doesNotMatch(read("app/api/parent/search-broadcast/route.ts"), /phone|sitterIds/);
+
+const actionableSql = read("supabase/migrations/20261215120000_search_broadcast_actionable.sql");
+assert.match(actionableSql, /list_my_actionable_search_broadcasts/);
+assert.match(actionableSql, /auth\.uid\(\)/);
+assert.match(actionableSql, /expires_at > pg_catalog\.now\(\)/);
+assert.match(actionableSql, /search_broadcast_responses/);
+assert.match(actionableSql, /search_broadcast_recipients/);
+assert.match(actionableSql, /is_blocked_pair/);
+assert.match(actionableSql, /is_account_suspended/);
+assert.match(actionableSql, /sitter_accepts_parent_request/);
+assert.match(actionableSql, /revoke all on function public\.list_my_actionable_search_broadcasts\(\) from public, anon, authenticated, service_role/);
+assert.match(actionableSql, /grant execute on function public\.list_my_actionable_search_broadcasts\(\) to authenticated/);
+assert.doesNotMatch(actionableSql, /contact_phone_access_state|insert into public\.notifications|read_at/);
+
+const parentCards = read("components/parent/parent-active-search-broadcasts.tsx");
+assert.match(parentCards, /פנייה פעילה לבייביסיטריות/);
+assert.match(parentCards, /צפייה בתגובות/);
+assert.match(parentCards, /ביטול הפנייה/);
+assert.match(parentCards, /\/api\/parent\/search-broadcast\/cancel/);
+assert.match(parentCards, /summarizeParentSearchBroadcastResponses/);
+assert.doesNotMatch(parentCards, /ParentActiveNowDock|broadcast_alerts|tel:|\/api\/profile\/phone/);
+assert.match(read("components/parent/parent-dashboard-client.tsx"), /ParentActiveSearchBroadcasts/);
+
+const facts = parentSearchBroadcastFacts({
+  search_city: "חיפה",
+  start_time: "2026-12-20T16:00:00+00",
+  end_time: "2026-12-20T20:00:00+00"
+});
+assert.equal(facts.city, "חיפה");
+assert.equal(facts.dateLabel, "20.12.2026");
+assert.equal(facts.hoursLabel, "18:00–22:00");
+const counts = summarizeParentSearchBroadcastResponses({
+  recipientIds: ["s1", "s2", "s3", "s1"],
+  responses: [
+    { sitterId: "s1", decision: "interested" },
+    { sitterId: "s2", decision: "declined" },
+    { sitterId: "outsider", decision: "interested" }
+  ]
+});
+assert.equal(counts.recipientCount, 3);
+assert.equal(counts.interestedCount, 1);
+assert.equal(counts.declinedCount, 1);
+assert.equal(counts.awaitingCount, 1);
+assert.deepEqual(counts.interestedSitterIds, ["s1"]);
+
+const routes = read("lib/notifications/operational-card-routes.ts");
+assert.match(routes, /isSearchBroadcastExemptFromOperationalCardSuppression/);
+assert.match(routes, /SUPPRESSED_OPERATIONAL_CARD_ROUTES = \["\/parent\/dashboard", "\/sitter\/dashboard"\]/);
+const coordination = read("lib/notifications/coordination.ts");
+assert.match(coordination, /fetchActionableSearchBroadcasts/);
+assert.match(coordination, /list_my_actionable_search_broadcasts/);
+assert.doesNotMatch(coordination, /markNotificationsReadBestEffort/);
+const host = read("components/notifications/global-coordination-notifications.tsx");
+assert.match(host, /fetchActionableSearchBroadcasts/);
+assert.match(host, /data-search-broadcast-parked/);
+assert.match(host, /פניות חיפוש פתוחות/);
+assert.doesNotMatch(host, /respond_search_broadcast\([^)]*declined/);
+assert.doesNotMatch(host, /fetchUnreadCoordinationNotifications/);
 
 function takeQuotaSlot(replayFlag: boolean) {
   const decision = broadcastSubmissionDecision({

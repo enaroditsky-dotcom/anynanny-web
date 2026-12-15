@@ -48,7 +48,8 @@ const CHROMELESS_PREFIXES = [
   "/dev/side-drawer",
   "/dev/parent-profile-header",
   "/dev/search-results-preview",
-  "/dev/search-broadcast-response-preview"
+  "/dev/search-broadcast-response-preview",
+  "/dev/parent-active-search-broadcast-preview"
 ];
 
 const MAIN_LAYOUT_PREFIXES = [

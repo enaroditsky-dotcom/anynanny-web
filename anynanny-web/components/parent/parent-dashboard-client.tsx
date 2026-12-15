@@ -151,6 +151,7 @@ import { ParentDashboardAvatar } from "@/components/parent/parent-dashboard-avat
 import { PARENT_DASHBOARD_CARD_CLASS } from "@/components/parent/parent-dashboard-card-art";
 import { ParentOwnProfilePreview } from "@/components/parent/parent-own-profile-preview";
 import { ParentProfileCardHelp } from "@/components/parent/parent-profile-card-help";
+import { ParentActiveSearchBroadcasts } from "@/components/parent/parent-active-search-broadcasts";
 
 const BOOKING_LIVE_SELECT =
   "id, parent_id, sitter_id, status, booking_date, start_time, end_time, rejection_note, hourly_rate_nis, parent_notified_at, requires_admin_review, created_at, updated_at";
@@ -2340,6 +2341,7 @@ export function ParentDashboardClient({
         />
       ) : (
       <div className={`space-y-1.5 ${onboardingPending ? "filter blur-[3px] pointer-events-none select-none opacity-50" : ""}`}>
+        <ParentActiveSearchBroadcasts />
         <section data-tour="parent-home" className={PARENT_DASHBOARD_CARD_CLASS}>
           <div className="relative z-10 flex min-w-0 flex-col gap-4">
             <div className="flex min-w-0 items-center justify-between gap-3 pb-3" dir="ltr">
