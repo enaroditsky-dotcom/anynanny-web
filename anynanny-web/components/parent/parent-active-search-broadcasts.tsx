@@ -8,9 +8,8 @@ import {
   type SearchBroadcastInterestPreview
 } from "@/components/parent/search-broadcast-interest-notice";
 import {
-  parentSearchBroadcastFacts,
-  summarizeParentSearchBroadcastResponses,
-  type ParentSearchBroadcastCriteria
+  fetchParentActiveSearchBroadcasts,
+  PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR
 } from "@/lib/broadcast/parent-active-search-broadcast";
 import type { CanonicalNotificationPayload } from "@/lib/notifications/kinds";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -115,74 +114,35 @@ export function ParentActiveSearchBroadcasts({ fixture }: { fixture?: ParentActi
       setLoadError("לא ניתן לטעון את הפניות הפעילות.");
       return;
     }
-    const nowIso = new Date().toISOString();
-    const { data: broadcasts, error: broadcastError } = await supabase
-      .from("search_broadcasts")
-      .select("id, criteria, expires_at, created_at")
-      .eq("parent_id", parentId)
-      .gt("expires_at", nowIso)
-      .order("created_at", { ascending: false });
-    if (broadcastError) {
+    const loaded = await fetchParentActiveSearchBroadcasts(supabase, parentId);
+    if (loaded.error) {
       setLoadError("לא ניתן לטעון את הפניות הפעילות.");
       return;
     }
-    const open = ((broadcasts ?? []) as { id?: string; criteria?: ParentSearchBroadcastCriteria | null; expires_at?: string }[])
-      .filter((row) => {
-        const expires = Date.parse(String(row.expires_at ?? ""));
-        return typeof row.id === "string" && Number.isFinite(expires) && expires > Date.now();
-      });
-    if (open.length === 0) {
-      setCards([]);
-      setLoadError(null);
-      return;
-    }
-    const ids = open.map((row) => String(row.id));
-    const [recipientResult, responseResult] = await Promise.all([
-      supabase.from("search_broadcast_recipients").select("broadcast_id, sitter_id").in("broadcast_id", ids),
-      supabase.from("search_broadcast_responses").select("broadcast_id, sitter_id, decision").in("broadcast_id", ids)
-    ]);
-    if (recipientResult.error || responseResult.error) {
-      setLoadError("לא ניתן לטעון את הפניות הפעילות.");
-      return;
-    }
-    const recipientRows = (recipientResult.data ?? []) as { broadcast_id?: string; sitter_id?: string }[];
-    const responseRows = (responseResult.data ?? []) as { broadcast_id?: string; sitter_id?: string; decision?: string }[];
-    const next = open.map((row) => {
-      const id = String(row.id);
-      const facts = parentSearchBroadcastFacts(row.criteria ?? null);
-      const counts = summarizeParentSearchBroadcastResponses({
-        recipientIds: recipientRows.filter((recipient) => recipient.broadcast_id === id).map((recipient) => String(recipient.sitter_id ?? "")),
-        responses: responseRows
-          .filter((response) => response.broadcast_id === id)
-          .map((response) => ({
-            sitterId: String(response.sitter_id ?? ""),
-            decision: String(response.decision ?? "")
-          }))
-      });
-      return {
-        id,
-        city: facts.city,
-        dateLabel: facts.dateLabel,
-        hoursLabel: facts.hoursLabel,
-        recipientCount: counts.recipientCount,
-        interestedCount: counts.interestedCount,
-        declinedCount: counts.declinedCount,
-        awaitingCount: counts.awaitingCount,
-        interested: counts.interestedSitterIds.map((sitterId) => ({
+    setCards(
+      loaded.broadcasts.map((row) => ({
+        id: row.id,
+        city: row.city,
+        dateLabel: row.dateLabel,
+        hoursLabel: row.hoursLabel,
+        recipientCount: row.recipientCount,
+        interestedCount: row.interestedCount,
+        declinedCount: row.declinedCount,
+        awaitingCount: row.awaitingCount,
+        interested: row.interestedSitterIds.map((sitterId) => ({
           sitterId,
           payload: {
-            broadcast_id: id,
+            broadcast_id: row.id,
             sitter_id: sitterId,
             decision: "interested",
-            booking_date: facts.bookingDate,
-            end_booking_date: facts.endBookingDate,
-            start_time: facts.startTime,
-            end_time: facts.endTime
+            booking_date: row.bookingDate,
+            end_booking_date: row.endBookingDate,
+            start_time: row.startTime,
+            end_time: row.endTime
           }
         }))
-      } satisfies ActiveCard;
-    });
-    setCards(next);
+      }))
+    );
     setLoadError(null);
   }, [fixture, parentId]);
 
@@ -190,6 +150,12 @@ export function ParentActiveSearchBroadcasts({ fixture }: { fixture?: ParentActi
     if (fixture) return;
     void load();
   }, [fixture, load, reloadKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== `#${PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR}`) return;
+    document.getElementById(PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR)?.scrollIntoView({ block: "start" });
+  }, [cards]);
 
   useEffect(() => {
     if (fixture) return;
@@ -236,17 +202,19 @@ export function ParentActiveSearchBroadcasts({ fixture }: { fixture?: ParentActi
   }
 
   if (!parentId) return null;
+  const anchor = <div id={PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR} />;
   if (loadError) {
     return (
-      <section className="rounded-2xl border border-rose-200 bg-white px-3 py-3 text-right text-sm text-rose-800" dir="rtl" role="alert">
+      <section id={PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR} className="rounded-2xl border border-rose-200 bg-white px-3 py-3 text-right text-sm text-rose-800" dir="rtl" role="alert">
         {loadError}
       </section>
     );
   }
-  if (!cards || cards.length === 0) return null;
+  if (!cards || cards.length === 0) return anchor;
 
   return (
     <div className="space-y-1.5" data-parent-active-search-broadcasts dir="rtl">
+      {anchor}
       {cards.map((card) => {
         const responsesOpen = openId === card.id;
         const confirming = confirmId === card.id;

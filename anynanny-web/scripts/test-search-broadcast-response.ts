@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { mapCoordinationNotificationRow } from "../lib/notifications/coordination";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const parent = "11111111-1111-4111-8111-111111111111";
@@ -310,6 +311,195 @@ async function main(): Promise<void> {
       `select public.list_my_actionable_search_broadcasts() as result`
     );
     assert.deepEqual(afterReply, []);
+
+    await db.exec(`
+      insert into public.notifications (user_id, kind, title, body, payload, dedupe_key, read_at)
+      values
+        (
+          '${parent}', 'search_broadcast_response', '????', '????',
+          '{"decision":"declined","broadcast_id":"${broadcast}","sitter_id":"${sitter}"}'::jsonb,
+          'garbled:declined', now()
+        ),
+        (
+          '${parent}', 'search_broadcast_response', 'הפנייה לא רלוונטית',
+          'בייביסיטרית עדכנה שהפנייה אינה רלוונטית עבורה. אין משמרת חדשה.',
+          '{"decision":"declined","broadcast_id":"${broadcast}"}'::jsonb,
+          'old-hebrew:declined', null
+        ),
+        (
+          '${parent}', 'search_broadcast_response', 'עדכון לגבי הפנייה שלך', '????',
+          '{"decision":"declined","broadcast_id":"${broadcast}"}'::jsonb,
+          'body-only:declined', null
+        ),
+        (
+          '${parent}', 'search_broadcast_response', 'יש בייביסיטרית שמעוניינת!',
+          'הבייביסיטרית הגיבה בחיוב לפנייה שלך וציינה שהיא פנויה ומעוניינת.',
+          '{"decision":"interested","broadcast_id":"${broadcast}","sitter_id":"${sitter}"}'::jsonb,
+          'canonical:interested', null
+        ),
+        (
+          '${parent}', 'search_broadcast', 'הורה באזור שלך מחפש בייביסיטר!', '????',
+          '{"broadcast_id":"${broadcast}"}'::jsonb,
+          'body-only:incoming', null
+        ),
+        (
+          '${parent}', 'search_broadcast', '????', 'הפנייה מחיפוש בוטלה. אין צורך להגיב.',
+          '{"broadcast_id":"${broadcast}","status":"cancelled"}'::jsonb,
+          'title-only:cancelled', null
+        ),
+        (
+          '${parent}', 'search_broadcast', 'keep-title', 'keep-body',
+          '{"broadcast_id":"${broadcast}","status":"other"}'::jsonb,
+          'unknown:status', null
+        ),
+        (
+          '${parent}', 'search_broadcast_response', 'keep-title', 'keep-body',
+          '{"decision":"maybe","broadcast_id":"${broadcast}"}'::jsonb,
+          'unknown:decision', null
+        ),
+        (
+          '${parent}', 'introductory_inquiry', '????', '????',
+          '{}'::jsonb,
+          'unknown:kind', null
+        );
+      create table public.repair_trigger_log (event text, id uuid);
+      create or replace function public.repair_trigger_log()
+      returns trigger language plpgsql as $fn$
+      begin
+        insert into public.repair_trigger_log (event, id) values (tg_op, new.id);
+        return new;
+      end;
+      $fn$;
+      create trigger repair_log_update
+        before update on public.notifications
+        for each row execute function public.repair_trigger_log();
+      create trigger repair_log_insert
+        before insert on public.notifications
+        for each row execute function public.repair_trigger_log();
+    `);
+    const beforeRepair = await db.query<{
+      id: string;
+      dedupe_key: string;
+      title: string;
+      body: string;
+      payload: string;
+      read_at: string | null;
+      created_at: string;
+    }>(`
+      select id::text, dedupe_key, title, body, payload::text, read_at::text, created_at::text
+      from public.notifications
+      where dedupe_key in (
+        'garbled:declined', 'old-hebrew:declined', 'body-only:declined',
+        'canonical:interested', 'body-only:incoming', 'title-only:cancelled',
+        'unknown:status', 'unknown:decision', 'unknown:kind'
+      )
+    `);
+    const repairFile = read("supabase/migrations/20261215161500_search_broadcast_notification_text.sql");
+    const repairSql = repairFile
+      .slice(repairFile.indexOf("create or replace function public.respond_search_broadcast"))
+      .replace("notify pgrst, 'reload schema';", "")
+      .replace(/^\s*commit;\s*$/gim, "");
+    await db.exec(repairSql);
+    const afterRepair = await db.query<{
+      id: string;
+      dedupe_key: string;
+      title: string;
+      body: string;
+      payload: string;
+      read_at: string | null;
+      created_at: string;
+    }>(`
+      select id::text, dedupe_key, title, body, payload::text, read_at::text, created_at::text
+      from public.notifications
+      where dedupe_key in (
+        'garbled:declined', 'old-hebrew:declined', 'body-only:declined',
+        'canonical:interested', 'body-only:incoming', 'title-only:cancelled',
+        'unknown:status', 'unknown:decision', 'unknown:kind'
+      )
+    `);
+    const beforeByKey = new Map(beforeRepair.rows.map((row) => [row.dedupe_key, row]));
+    const afterByKey = new Map(afterRepair.rows.map((row) => [row.dedupe_key, row]));
+    for (const [key, before] of beforeByKey) {
+      const after = afterByKey.get(key);
+      assert.ok(after, key);
+      assert.equal(after.id, before.id, key);
+      assert.equal(after.payload, before.payload, key);
+      assert.equal(after.read_at, before.read_at, key);
+      assert.equal(after.created_at, before.created_at, key);
+      assert.equal(after.dedupe_key, before.dedupe_key, key);
+    }
+    assert.equal(afterByKey.get("garbled:declined")?.title, "עדכון לגבי הפנייה שלך");
+    assert.equal(afterByKey.get("garbled:declined")?.body, "הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה.");
+    assert.equal(afterByKey.get("old-hebrew:declined")?.title, "עדכון לגבי הפנייה שלך");
+    assert.equal(afterByKey.get("old-hebrew:declined")?.body, "הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה.");
+    assert.equal(afterByKey.get("body-only:declined")?.title, "עדכון לגבי הפנייה שלך");
+    assert.equal(afterByKey.get("body-only:declined")?.body, "הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה.");
+    assert.equal(afterByKey.get("canonical:interested")?.title, beforeByKey.get("canonical:interested")?.title);
+    assert.equal(afterByKey.get("canonical:interested")?.body, beforeByKey.get("canonical:interested")?.body);
+    assert.equal(afterByKey.get("body-only:incoming")?.title, "הורה באזור שלך מחפש בייביסיטר!");
+    assert.equal(
+      afterByKey.get("body-only:incoming")?.body,
+      "התקבלה פנייה מהורה שתנאי החיפוש שלו תואמים לפרופיל ולזמינות שלך."
+    );
+    assert.equal(afterByKey.get("title-only:cancelled")?.title, "הפנייה בוטלה");
+    assert.equal(afterByKey.get("title-only:cancelled")?.body, "הפנייה מחיפוש בוטלה. אין צורך להגיב.");
+    assert.equal(afterByKey.get("unknown:status")?.title, "keep-title");
+    assert.equal(afterByKey.get("unknown:status")?.body, "keep-body");
+    assert.equal(afterByKey.get("unknown:decision")?.title, "keep-title");
+    assert.equal(afterByKey.get("unknown:kind")?.title, "????");
+    assert.equal(afterByKey.get("unknown:kind")?.body, "????");
+    const triggerLog = await db.query<{ event: string; count: string }>(
+      `select event, count(*)::text as count from public.repair_trigger_log group by event`
+    );
+    const triggerCounts = new Map(triggerLog.rows.map((row) => [row.event, Number(row.count)]));
+    assert.equal(triggerCounts.get("INSERT") ?? 0, 0);
+    assert.ok((triggerCounts.get("UPDATE") ?? 0) >= 5);
+    const secondPass = await db.query<{ count: string }>(
+      `select count(*)::text as count from public.repair_trigger_log`
+    );
+    const loggedBeforeSecondPass = Number(secondPass.rows[0]?.count ?? 0);
+    const repairAgain = repairFile
+      .slice(repairFile.indexOf("update public.notifications"))
+      .replace("notify pgrst, 'reload schema';", "")
+      .replace(/^\s*commit;\s*$/gim, "");
+    await db.exec(repairAgain);
+    const afterSecondPass = await db.query<{ count: string }>(
+      `select count(*)::text as count from public.repair_trigger_log`
+    );
+    assert.equal(Number(afterSecondPass.rows[0]?.count ?? 0), loggedBeforeSecondPass);
+
+    const fresh = "abababab-abab-4aba-8aba-abababababab";
+    await db.exec(`
+      insert into public.search_broadcasts (id, parent_id, expires_at, criteria)
+      values ('${fresh}', '${parent}', now() + interval '2 hours', '{"start_time":"2026-12-20T16:00:00+00","end_time":"2026-12-20T20:00:00+00"}'::jsonb);
+      insert into public.search_broadcast_recipients (broadcast_id, parent_id, sitter_id)
+      values ('${fresh}', '${parent}', '${sitter}');
+    `);
+    const declinedFresh = await asUser<{ ok: boolean; decision: string }>(
+      sitter,
+      `select public.respond_search_broadcast('${fresh}'::uuid, 'declined') as result`
+    );
+    assert.equal(declinedFresh.ok, true);
+    assert.equal(declinedFresh.decision, "declined");
+    const stored = await db.query<{ title: string; body: string; payload: { decision?: string } | string }>(
+      `select title, body, payload from public.notifications where dedupe_key = '${fresh}:${sitter}'`
+    );
+    assert.equal(stored.rows[0]?.title, "עדכון לגבי הפנייה שלך");
+    assert.equal(stored.rows[0]?.body, "הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה.");
+    const storedPayload = stored.rows[0]?.payload;
+    const payload = typeof storedPayload === "string" ? JSON.parse(storedPayload) : storedPayload;
+    const rendered = mapCoordinationNotificationRow({
+      id: "rendered-decline",
+      kind: "search_broadcast_response",
+      title: stored.rows[0]?.title,
+      body: stored.rows[0]?.body,
+      payload,
+      created_at: new Date().toISOString(),
+      read_at: null
+    });
+    assert.equal(rendered?.title, stored.rows[0]?.title);
+    assert.equal(rendered?.body, stored.rows[0]?.body);
+    assert.equal(rendered?.title, "עדכון לגבי הפנייה שלך");
 
     const bookingTable = await db.query<{ name: string | null }>(
       `select to_regclass('public.bookings')::text as name`

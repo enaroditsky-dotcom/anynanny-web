@@ -24,6 +24,11 @@ import {
 } from "@/lib/notifications/operational-card-routes";
 import { readSupabaseErrorMessage } from "@/lib/supabase/postgrest-schema";
 import {
+  SEARCH_BROADCAST_CANCELLED_BODY,
+  SEARCH_BROADCAST_CANCELLED_TITLE,
+  SEARCH_BROADCAST_DECLINED_ACTION,
+  SEARCH_BROADCAST_DECLINED_BODY,
+  SEARCH_BROADCAST_DECLINED_TITLE,
   SEARCH_BROADCAST_INCOMING_BODY,
   SEARCH_BROADCAST_INCOMING_TITLE,
   SEARCH_BROADCAST_INTEREST_BODY,
@@ -184,14 +189,33 @@ export function introductoryInquiryNotificationBody(
   }
 }
 
+export function isCancelledSearchBroadcastNotice(args: {
+  kind?: string | null;
+  dedupeKey?: unknown;
+  payload?: { status?: unknown } | null;
+}): boolean {
+  if (String(args.kind ?? "") !== "search_broadcast") return false;
+  return (
+    String(args.dedupeKey ?? "").startsWith("cancel:") || String(args.payload?.status ?? "") === "cancelled"
+  );
+}
+
 export function globalOperationalNotificationTitle(
   kind: GlobalOperationalNotificationKind,
   fallbackTitle?: string | null,
-  payload?: CanonicalNotificationPayload | null
+  payload?: CanonicalNotificationPayload | null,
+  dedupeKey?: unknown
 ): string {
-  if (kind === "search_broadcast") return SEARCH_BROADCAST_INCOMING_TITLE;
+  if (kind === "search_broadcast") {
+    return isCancelledSearchBroadcastNotice({ kind, payload, dedupeKey })
+      ? SEARCH_BROADCAST_CANCELLED_TITLE
+      : SEARCH_BROADCAST_INCOMING_TITLE;
+  }
   if (kind === "search_broadcast_response" && String(payload?.decision ?? "") === "interested") {
     return SEARCH_BROADCAST_INTEREST_TITLE;
+  }
+  if (kind === "search_broadcast_response" && String(payload?.decision ?? "") === "declined") {
+    return SEARCH_BROADCAST_DECLINED_TITLE;
   }
   if (kind === "introductory_inquiry") {
     return introductoryInquiryNotificationTitle(fallbackTitle, payload);
@@ -207,7 +231,8 @@ export function globalOperationalNotificationTitle(
 
 export function operationalCardActionLabel(
   kind: GlobalOperationalNotificationKind,
-  payload?: CanonicalNotificationPayload
+  payload?: CanonicalNotificationPayload,
+  dedupeKey?: unknown
 ): string {
   if (kind === "admin_broadcast") {
     if (broadcastQuestionIdFromPayload(payload)) return "למענה";
@@ -215,7 +240,12 @@ export function operationalCardActionLabel(
     return label || "לפרטים";
   }
   if (kind === "introductory_inquiry") return "פתיחת השיחה";
-  if (kind === "search_broadcast") return "ללוח";
+  if (kind === "search_broadcast") {
+    return isCancelledSearchBroadcastNotice({ kind, payload, dedupeKey }) ? SEARCH_BROADCAST_DECLINED_ACTION : "ללוח";
+  }
+  if (kind === "search_broadcast_response" && String(payload?.decision ?? "") === "declined") {
+    return SEARCH_BROADCAST_DECLINED_ACTION;
+  }
   if (kind === "search_broadcast_response") return "להמשך תיאום";
   if (kind === "payment_received") return "לארנק";
   if (
@@ -277,13 +307,18 @@ export function mapCoordinationNotificationRow(row: Record<string, unknown>): Co
     title: globalOperationalNotificationTitle(
       kindRaw,
       row.title != null ? String(row.title) : null,
-      payload
+      payload,
+      dedupeKey
     ),
     body:
       kindRaw === "search_broadcast"
-        ? SEARCH_BROADCAST_INCOMING_BODY
+        ? isCancelledSearchBroadcastNotice({ kind: kindRaw, dedupeKey, payload })
+          ? SEARCH_BROADCAST_CANCELLED_BODY
+          : SEARCH_BROADCAST_INCOMING_BODY
         : kindRaw === "search_broadcast_response" && String(payload.decision ?? "") === "interested"
           ? SEARCH_BROADCAST_INTEREST_BODY
+        : kindRaw === "search_broadcast_response" && String(payload.decision ?? "") === "declined"
+          ? SEARCH_BROADCAST_DECLINED_BODY
         : kindRaw === "introductory_inquiry"
           ? introductoryInquiryNotificationBody(row.body != null ? String(row.body) : null, payload)
           : String(row.body ?? "").trim(),

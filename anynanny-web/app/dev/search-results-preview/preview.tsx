@@ -16,7 +16,7 @@ const filters = normalizeParentSearchFilters({
   searchEndMinute: "00"
 });
 
-const fixture = { recipientCount: 4, excludedVerifiedParentCount: 0 };
+const fixture = { recipientCount: 4, excludedVerifiedParentCount: 0, activeBroadcastCount: 2 };
 
 const sampleSitters: PublicSitterSearchCard[] = [
   {
