@@ -52,13 +52,16 @@ import {
   coordinationBookingHref,
   coordinationChatHref,
   coordinationScheduleLabel,
+  fetchActionableSearchBroadcasts,
   fetchUnreadAdminBroadcastNotifications,
   fetchUnreadOpenIntroductoryInquiryNotifications,
   fetchUnreadPaymentCompletionNotifications,
   isAdminBroadcastNotificationKind,
   isCoordinationNotificationKind,
   isGlobalOperationalNotificationKind,
+  mergeActionableSearchBroadcasts,
   operationalCardActionLabel,
+  searchBroadcastRequestKey,
   OPERATIONAL_EVENT_POPUP_DURATION_MS,
   shouldAutoDismissOperationalPopup,
   shouldPersistOperationalCardRead,
@@ -70,6 +73,7 @@ import {
 } from "@/lib/notifications/introductory-inquiry-notifications";
 import {
   isOperationalCardsSuppressedRoute,
+  isSearchBroadcastExemptFromOperationalCardSuppression,
   normalizeOperationalCardPathname
 } from "@/lib/notifications/operational-card-routes";
 import { INQUIRY_VIEWED_EVENT } from "@/lib/inquiries/messages";
@@ -83,7 +87,12 @@ function keepsOperationalCardOnDashboard(row: CoordinationNotification): boolean
   return (
     isAdminBroadcastNotificationKind(row.kind) ||
     row.kind === "manual_payment_confirmed" ||
-    isOpenIntroductoryInquiryNotification(row)
+    isOpenIntroductoryInquiryNotification(row) ||
+    isSearchBroadcastExemptFromOperationalCardSuppression({
+      kind: row.kind,
+      dedupeKey: row.dedupe_key,
+      payload: row.payload
+    })
   );
 }
 
@@ -176,6 +185,9 @@ export function GlobalCoordinationNotifications() {
     new Map()
   );
   const [items, setItems] = useState<CoordinationNotification[]>([]);
+  const [parkedSearchBroadcasts, setParkedSearchBroadcasts] = useState<CoordinationNotification[]>([]);
+  const dismissedSearchBroadcastIdsRef = useRef<Set<string>>(new Set());
+  const closedSearchBroadcastIdsRef = useRef<Set<string>>(new Set());
   const [questionLookupError, setQuestionLookupError] = useState<string | null>(null);
   const [lookupRetry, setLookupRetry] = useState(0);
   const [inboxRefresh, setInboxRefresh] = useState(0);
@@ -195,6 +207,9 @@ export function GlobalCoordinationNotifications() {
     setBroadcastRemoveError(null);
     setActiveQuestionId(null);
     setDismissedQuestionIds([]);
+    setParkedSearchBroadcasts([]);
+    dismissedSearchBroadcastIdsRef.current = new Set();
+    closedSearchBroadcastIdsRef.current = new Set();
   }, [userId]);
   const role: "parent" | "sitter" =
     effectiveRole === "sitter" || effectiveRole === "parent" ? effectiveRole : currentRole;
@@ -232,6 +247,52 @@ export function GlobalCoordinationNotifications() {
     },
     [clearDismissTimer, userId]
   );
+
+  const parkSearchBroadcast = useCallback(
+    (row: CoordinationNotification) => {
+      const key = searchBroadcastRequestKey(row);
+      if (key) {
+        dismissedSearchBroadcastIdsRef.current.add(key);
+        setParkedSearchBroadcasts((prev) => {
+          const without = prev.filter((item) => searchBroadcastRequestKey(item) !== key);
+          return [...without, row];
+        });
+      }
+      dismissPopup(row.id, { markRead: false, kind: row.kind, dedupeKey: row.dedupe_key });
+    },
+    [dismissPopup]
+  );
+
+  const closeSearchBroadcast = useCallback(
+    (row: CoordinationNotification) => {
+      const key = searchBroadcastRequestKey(row);
+      if (key) {
+        closedSearchBroadcastIdsRef.current.add(key);
+        dismissedSearchBroadcastIdsRef.current.delete(key);
+        setParkedSearchBroadcasts((prev) => prev.filter((item) => searchBroadcastRequestKey(item) !== key));
+      }
+      dismissPopup(row.id, { markRead: false, kind: row.kind, dedupeKey: row.dedupe_key });
+    },
+    [dismissPopup]
+  );
+
+  const restoreParkedSearchBroadcasts = useCallback(() => {
+    setParkedSearchBroadcasts((prev) => {
+      for (const row of prev) {
+        const key = searchBroadcastRequestKey(row);
+        if (key) dismissedSearchBroadcastIdsRef.current.delete(key);
+      }
+      setItems((current) => {
+        return mergeActionableSearchBroadcasts({
+          current,
+          loaded: prev,
+          dismissedIds: dismissedSearchBroadcastIdsRef.current,
+          closedIds: closedSearchBroadcastIdsRef.current
+        }).visible;
+      });
+      return [];
+    });
+  }, []);
 
   const scheduleDismiss = useCallback((id: string, row?: Pick<CoordinationNotification, "kind" | "payload">) => {
     if (
@@ -312,13 +373,18 @@ export function GlobalCoordinationNotifications() {
         role === "sitter"
           ? fetchUnreadOpenIntroductoryInquiryNotifications(supabase, userId)
           : Promise.resolve(null);
+      const searchBroadcastRequest =
+        role === "sitter"
+          ? fetchActionableSearchBroadcasts(supabase, userId)
+          : Promise.resolve(null);
       void Promise.all([
         fetchUnreadAdminBroadcastNotifications(supabase, userId),
         fetchUnreadPaymentCompletionNotifications(supabase, userId),
-        inquiryRequest
+        inquiryRequest,
+        searchBroadcastRequest
       ]).then((results) => {
         if (cancelled) return;
-        const [broadcasts, payments, inquiries] = results;
+        const [broadcasts, payments, inquiries, searchBroadcasts] = results;
         if (!broadcasts.error) {
           rememberBroadcastArrival(arrivalSoundRef, {
             userId,
@@ -334,6 +400,7 @@ export function GlobalCoordinationNotifications() {
                 : null
           );
         }
+        let parkedUpdate: CoordinationNotification[] | null = null;
         setItems((prev) => {
           const next = new Map<string, CoordinationNotification>();
           for (const row of prev) {
@@ -361,8 +428,28 @@ export function GlobalCoordinationNotifications() {
               })
             );
           }
+          if (role === "sitter" && searchBroadcasts && !searchBroadcasts.error) {
+            const merged = mergeActionableSearchBroadcasts({
+              current: rows,
+              loaded: searchBroadcasts.notifications,
+              dismissedIds: dismissedSearchBroadcastIdsRef.current,
+              closedIds: closedSearchBroadcastIdsRef.current
+            });
+            parkedUpdate = merged.parked;
+            rows = merged.visible;
+          } else if (role !== "sitter") {
+            const merged = mergeActionableSearchBroadcasts({
+              current: rows,
+              loaded: [],
+              dismissedIds: new Set(),
+              closedIds: new Set()
+            });
+            parkedUpdate = [];
+            rows = merged.visible;
+          }
           return rows;
         });
+        if (parkedUpdate) setParkedSearchBroadcasts(parkedUpdate);
       });
     };
     load();
@@ -430,7 +517,11 @@ export function GlobalCoordinationNotifications() {
         table: NOTIFICATIONS_TABLE,
         filter: `user_id=eq.${userId}`,
         handler: (payload) => {
-          const record = payload.new as { kind?: unknown; payload?: { question_id?: unknown } } | null;
+          const record = payload.new as {
+            kind?: unknown;
+            dedupe_key?: unknown;
+            payload?: { question_id?: unknown; status?: unknown; broadcast_id?: unknown };
+          } | null;
           const kind = String(record?.kind ?? "");
           if (kind && !isGlobalOperationalNotificationKind(kind)) return;
           const questionId = broadcastQuestionIdFromPayload(record?.payload);
@@ -438,15 +529,34 @@ export function GlobalCoordinationNotifications() {
             void refreshUnansweredBroadcastQuestions();
             setInboxRefresh((current) => current + 1);
           }
+          if (
+            kind === "search_broadcast" &&
+            (String(record?.dedupe_key ?? "").startsWith("cancel:") ||
+              String(record?.payload?.status ?? "") === "cancelled")
+          ) {
+            setInboxRefresh((current) => current + 1);
+            return;
+          }
           if (questionId) return;
           setItems((prev) => {
             const next = applyOperationalEventPopupChange(prev, payload, pathnameRef.current);
+            const kept: CoordinationNotification[] = [];
             for (const row of next) {
+              const key = searchBroadcastRequestKey(row);
+              if (key && closedSearchBroadcastIdsRef.current.has(key)) continue;
+              if (key && dismissedSearchBroadcastIdsRef.current.has(key)) {
+                setParkedSearchBroadcasts((parked) => {
+                  const without = parked.filter((item) => searchBroadcastRequestKey(item) !== key);
+                  return without.some((item) => item.id === row.id) ? without : [...without, row];
+                });
+                continue;
+              }
               if (!prev.some((existing) => existing.id === row.id)) {
                 scheduleDismiss(row.id, row);
               }
+              kept.push(row);
             }
-            return next;
+            return kept;
           });
         }
       }
@@ -571,7 +681,16 @@ export function GlobalCoordinationNotifications() {
     dismissPopup(regularBroadcast.id);
   };
 
-  if (!userId || (operationalItems.length === 0 && !questionLookupError && !questionTalkVisible && !showRegularTalk)) return null;
+  if (
+    !userId ||
+    (operationalItems.length === 0 &&
+      parkedSearchBroadcasts.length === 0 &&
+      !questionLookupError &&
+      !questionTalkVisible &&
+      !showRegularTalk)
+  ) {
+    return null;
+  }
 
   return (
     <>
@@ -616,6 +735,24 @@ export function GlobalCoordinationNotifications() {
         </div>
       </div>
     ) : null}
+    {role === "sitter" && parkedSearchBroadcasts.length > 0 ? (
+      <div
+        className="relative z-20 w-full shrink-0 px-2 pt-1.5 sm:px-3"
+        data-search-broadcast-parked
+        dir="rtl"
+      >
+        <div className="mx-auto w-full max-w-md">
+          <button
+            type="button"
+            className="inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 text-sm font-bold text-amber-950"
+            onClick={restoreParkedSearchBroadcasts}
+          >
+            <span>פניות חיפוש פתוחות ({parkedSearchBroadcasts.length})</span>
+            <span>הצגה</span>
+          </button>
+        </div>
+      </div>
+    ) : null}
     {floatingItems.length > 0 || questionLookupError ? (
     <div
       className="pointer-events-none fixed inset-x-0 top-12 z-[60] px-2 pt-1.5 sm:px-3"
@@ -657,14 +794,8 @@ export function GlobalCoordinationNotifications() {
               <SearchBroadcastIncomingNotice
                 key={item.id}
                 payload={item.payload}
-                onDismiss={() =>
-                  dismissPopup(item.id, {
-                    markRead: broadcastQuestionDismissPersistsRead(item.payload),
-                    kind: item.kind,
-                    dedupeKey: item.dedupe_key
-                  })
-                }
-                onDone={() => dismissPopup(item.id, { markRead: true, kind: item.kind, dedupeKey: item.dedupe_key })}
+                onDismiss={() => parkSearchBroadcast(item)}
+                onDone={() => closeSearchBroadcast(item)}
               />
             );
           }

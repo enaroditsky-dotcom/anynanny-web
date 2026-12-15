@@ -18,7 +18,10 @@ import {
   isOpenIntroductoryInquiryNotification,
   selectActionableIntroductoryInquiryNotifications
 } from "@/lib/notifications/introductory-inquiry-notifications";
-import { isOperationalCardsSuppressedRoute } from "@/lib/notifications/operational-card-routes";
+import {
+  isOperationalCardsSuppressedRoute,
+  isSearchBroadcastExemptFromOperationalCardSuppression
+} from "@/lib/notifications/operational-card-routes";
 import { readSupabaseErrorMessage } from "@/lib/supabase/postgrest-schema";
 import {
   SEARCH_BROADCAST_INCOMING_BODY,
@@ -356,6 +359,17 @@ export function shouldPresentOperationalEventPopup(args: {
   }
   // An open introductory inquiry stays actionable on the sitter dashboard.
   if (isOpenIntroductoryInquiryNotification({ kind, payload: args.payload })) return true;
+  // An open Search Broadcast stays actionable on the sitter dashboard. A cancel notice does not.
+  if (
+    isSearchBroadcastExemptFromOperationalCardSuppression({
+      kind,
+      dedupeKey: args.dedupeKey,
+      payload: args.payload
+    })
+  ) {
+    return true;
+  }
+  if (kind === "search_broadcast") return false;
   if (isOperationalCardsSuppressedRoute(args.pathname)) return false;
   return isGlobalOperationalNotificationKind(kind);
 }
@@ -472,17 +486,151 @@ function notificationPayloadFromRecord(
   return payload as CanonicalNotificationPayload;
 }
 
-/** Open inquiry cards are not limited by the short-lived popup cap, and one inquiry keeps one card. */
+const SEARCH_BROADCAST_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Broadcast id for an incoming Search Broadcast request. Cancel notices are not requests. */
+export function searchBroadcastRequestKey(row: {
+  kind?: string | null;
+  dedupe_key?: string | null;
+  payload?: { broadcast_id?: unknown; status?: unknown } | null;
+}): string | null {
+  if (
+    !isSearchBroadcastExemptFromOperationalCardSuppression({
+      kind: row.kind,
+      dedupeKey: row.dedupe_key,
+      payload: row.payload
+    })
+  ) {
+    return null;
+  }
+  const fromPayload = String(row.payload?.broadcast_id ?? "").trim();
+  if (SEARCH_BROADCAST_ID.test(fromPayload)) return fromPayload;
+  const fromDedupe = String(row.dedupe_key ?? "").trim();
+  return SEARCH_BROADCAST_ID.test(fromDedupe) ? fromDedupe : null;
+}
+
+function preferSearchBroadcastCard(
+  candidate: CoordinationNotification,
+  current: CoordinationNotification
+): boolean {
+  const candidateStored = !candidate.id.startsWith("actionable:");
+  const currentStored = !current.id.startsWith("actionable:");
+  if (candidateStored !== currentStored) return candidateStored;
+  const created = String(candidate.created_at).localeCompare(String(current.created_at));
+  if (created !== 0) return created > 0;
+  return candidate.id.localeCompare(current.id) > 0;
+}
+
+/** One card per broadcast. A refresh of the same request does not add a second card. */
+export function dedupeSearchBroadcastRequests(rows: CoordinationNotification[]): CoordinationNotification[] {
+  const best = new Map<string, CoordinationNotification>();
+  const rest: CoordinationNotification[] = [];
+  for (const row of rows) {
+    const key = searchBroadcastRequestKey(row);
+    if (!key) {
+      rest.push(row);
+      continue;
+    }
+    const existing = best.get(key);
+    if (!existing || preferSearchBroadcastCard(row, existing)) best.set(key, row);
+  }
+  return [...rest, ...best.values()];
+}
+
+export function mapActionableSearchBroadcastRow(row: Record<string, unknown>): CoordinationNotification | null {
+  const broadcastId = String(row.broadcast_id ?? "").trim();
+  if (!SEARCH_BROADCAST_ID.test(broadcastId)) return null;
+  const notificationId = String(row.notification_id ?? "").trim();
+  const text = (value: unknown) => (value == null || value === "" ? undefined : String(value));
+  return {
+    id: SEARCH_BROADCAST_ID.test(notificationId) ? notificationId : `actionable:${broadcastId}`,
+    kind: "search_broadcast",
+    title: SEARCH_BROADCAST_INCOMING_TITLE,
+    body: SEARCH_BROADCAST_INCOMING_BODY,
+    payload: {
+      broadcast_id: broadcastId,
+      city: text(row.city),
+      booking_date: text(row.booking_date),
+      start_time: text(row.start_time),
+      end_time: text(row.end_time)
+    },
+    created_at: String(row.created_at ?? ""),
+    read_at: null,
+    dedupe_key: broadcastId
+  };
+}
+
+/**
+ * Replaces Search Broadcast cards with the authoritative open set.
+ * Dismissed requests leave the popup and stay in `parked`.
+ * Closed or missing requests are removed. Other notification kinds stay.
+ */
+export function mergeActionableSearchBroadcasts(args: {
+  current: CoordinationNotification[];
+  loaded: CoordinationNotification[];
+  dismissedIds: ReadonlySet<string>;
+  closedIds: ReadonlySet<string>;
+}): { visible: CoordinationNotification[]; parked: CoordinationNotification[] } {
+  const loadedByKey = new Map<string, CoordinationNotification>();
+  for (const row of dedupeSearchBroadcastRequests(args.loaded)) {
+    const key = searchBroadcastRequestKey(row);
+    if (!key || args.closedIds.has(key)) continue;
+    loadedByKey.set(key, row);
+  }
+  const visible: CoordinationNotification[] = [];
+  for (const row of args.current) {
+    if (searchBroadcastRequestKey(row)) continue;
+    visible.push(row);
+  }
+  const parked: CoordinationNotification[] = [];
+  for (const [key, row] of loadedByKey) {
+    if (args.dismissedIds.has(key)) parked.push(row);
+    else visible.push(row);
+  }
+  return {
+    visible: sortNewestFirst(collapsePaymentCompletionCards(visible)),
+    parked: sortNewestFirst(parked)
+  };
+}
+
+export async function fetchActionableSearchBroadcasts(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ notifications: CoordinationNotification[]; error: string | null }> {
+  const uid = userId.trim();
+  if (!uid) return { notifications: [], error: null };
+
+  const { data, error } = await supabase.rpc("list_my_actionable_search_broadcasts");
+  if (error) {
+    return { notifications: [], error: readSupabaseErrorMessage(error) };
+  }
+  const rows = Array.isArray(data) ? data : [];
+  const notifications = rows
+    .map((row) =>
+      row && typeof row === "object" ? mapActionableSearchBroadcastRow(row as Record<string, unknown>) : null
+    )
+    .filter((row): row is CoordinationNotification => Boolean(row));
+  return { notifications: sortNewestFirst(dedupeSearchBroadcastRequests(notifications)), error: null };
+}
+
+/** Open inquiry and Search Broadcast cards are not limited by the short-lived popup cap. */
 export function capLiveOperationalEventPopups(rows: CoordinationNotification[]): CoordinationNotification[] {
   const inquiries: CoordinationNotification[] = [];
+  const broadcasts: CoordinationNotification[] = [];
   const others: CoordinationNotification[] = [];
   for (const row of rows) {
     if (isOpenIntroductoryInquiryNotification(row)) inquiries.push(row);
+    else if (searchBroadcastRequestKey(row)) broadcasts.push(row);
     else others.push(row);
   }
   const openIds = new Set(inquiries.map((row) => introductoryInquiryId(row)).filter((id) => id.length > 0));
   const dedupedInquiries = selectActionableIntroductoryInquiryNotifications(inquiries, openIds);
-  return sortNewestFirst([...dedupedInquiries, ...others.slice(0, MAX_LIVE_OPERATIONAL_EVENT_POPUPS)]);
+  return sortNewestFirst([
+    ...dedupedInquiries,
+    ...dedupeSearchBroadcastRequests(broadcasts),
+    ...others.slice(0, MAX_LIVE_OPERATIONAL_EVENT_POPUPS)
+  ]);
 }
 
 export async function fetchUnreadCoordinationNotifications(

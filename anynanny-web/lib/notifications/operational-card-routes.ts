@@ -21,3 +21,19 @@ export function isOperationalCardsSuppressedRoute(pathname: string | null | unde
   const path = normalizeOperationalCardPathname(pathname);
   return (SUPPRESSED_OPERATIONAL_CARD_ROUTES as readonly string[]).includes(path);
 }
+
+/**
+ * Search Broadcast requests stay visible on the sitter dashboard.
+ * Cancellation notices are not requests and stay on the ordinary path.
+ * Inquiry, booking, and admin cards are unchanged.
+ */
+export function isSearchBroadcastExemptFromOperationalCardSuppression(args: {
+  kind?: string | null;
+  dedupeKey?: unknown;
+  payload?: { status?: unknown } | null;
+}): boolean {
+  if (String(args.kind ?? "").trim() !== "search_broadcast") return false;
+  if (String(args.dedupeKey ?? "").startsWith("cancel:")) return false;
+  if (String(args.payload?.status ?? "") === "cancelled") return false;
+  return true;
+}
