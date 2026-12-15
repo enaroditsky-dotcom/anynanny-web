@@ -4,11 +4,18 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { CircleHelp, Megaphone } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import {
   SEARCH_BROADCAST_DESCRIPTION,
   SEARCH_BROADCAST_HELP,
+  SEARCH_BROADCAST_SENT_TITLE,
   SEARCH_BROADCAST_TITLE
 } from "@/lib/broadcast/search-broadcast";
+import {
+  fetchParentActiveSearchBroadcasts,
+  PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR
+} from "@/lib/broadcast/parent-active-search-broadcast";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   SEARCH_BROADCAST_BACK_CTA,
   SEARCH_BROADCAST_DAILY_LIMIT,
@@ -44,6 +51,7 @@ type DialogState = null | { type: "help" } | { type: "confirm" } | StatusDialog;
 export type SearchBroadcastPreviewFixture = {
   recipientCount: number;
   excludedVerifiedParentCount?: number;
+  activeBroadcastCount?: number;
 };
 
 function readCount(value: unknown): number | null {
@@ -96,6 +104,8 @@ export function SearchBroadcastCard({
   fixture?: SearchBroadcastPreviewFixture | null;
 }) {
   const titleId = useId();
+  const { user } = useAuth();
+  const parentId = fixture ? null : user?.id ?? null;
   const [dialog, setDialog] = useState<DialogState>(null);
   const [count, setCount] = useState<number | null>(fixture ? fixture.recipientCount : null);
   const [excludedCount, setExcludedCount] = useState(fixture?.excludedVerifiedParentCount ?? 0);
@@ -106,6 +116,8 @@ export function SearchBroadcastCard({
   const [confirming, setConfirming] = useState(false);
   const [broadcastId, setBroadcastId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [activeBroadcastCount, setActiveBroadcastCount] = useState(fixture?.activeBroadcastCount ?? 0);
   const [mounted, setMounted] = useState(false);
   const waitingForPreview = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
@@ -179,10 +191,43 @@ export function SearchBroadcastCard({
     };
   }, [fixture, requestKey]);
 
+  const refreshActiveBroadcasts = useCallback(async () => {
+    if (fixture) {
+      setActiveBroadcastCount(fixture.activeBroadcastCount ?? 0);
+      return;
+    }
+    if (!parentId) {
+      setActiveBroadcastCount(0);
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    const loaded = await fetchParentActiveSearchBroadcasts(supabase, parentId);
+    if (!loaded.error) setActiveBroadcastCount(loaded.broadcasts.length);
+  }, [fixture, parentId]);
+
+  useEffect(() => {
+    void refreshActiveBroadcasts();
+  }, [refreshActiveBroadcasts]);
+
+  useEffect(() => {
+    if (fixture) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshActiveBroadcasts();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+    };
+  }, [fixture, refreshActiveBroadcasts]);
+
   function closeDialog() {
     if (submitting || cancelling) return;
     waitingForPreview.current = false;
     setConfirming(false);
+    setConfirmingCancel(false);
     setDialog(null);
   }
 
@@ -260,9 +305,11 @@ export function SearchBroadcastCard({
     if (fixture) {
       setBroadcastId("preview-only");
       setConfirming(false);
+      setConfirmingCancel(false);
+      setActiveBroadcastCount((current) => current + 1);
       setDialog({
         type: "status",
-        title: "הפנייה נשלחה",
+        title: SEARCH_BROADCAST_SENT_TITLE,
         body: searchBroadcastSentMessage(count),
         verification: excludedCount > 0,
         success: true
@@ -332,9 +379,11 @@ export function SearchBroadcastCard({
       if (excluded != null) setExcludedCount(excluded);
       setBroadcastId(typeof json?.broadcastId === "string" ? json.broadcastId : null);
       setConfirming(false);
+      setConfirmingCancel(false);
+      void refreshActiveBroadcasts();
       setDialog({
         type: "status",
-        title: "הפנייה נשלחה",
+        title: SEARCH_BROADCAST_SENT_TITLE,
         body: searchBroadcastSentMessage(recipientCount),
         verification: (excluded ?? excludedCount) > 0,
         success: true
@@ -357,6 +406,8 @@ export function SearchBroadcastCard({
     if (!broadcastId || cancelling) return;
     if (fixture || broadcastId === "preview-only") {
       setBroadcastId(null);
+      setConfirmingCancel(false);
+      setActiveBroadcastCount((current) => Math.max(0, current - 1));
       setDialog({
         type: "status",
         title: "הפנייה בוטלה",
@@ -385,6 +436,8 @@ export function SearchBroadcastCard({
         return;
       }
       setBroadcastId(null);
+      setConfirmingCancel(false);
+      void refreshActiveBroadcasts();
       setDialog({
         type: "status",
         title: "הפנייה בוטלה",
@@ -458,36 +511,61 @@ export function SearchBroadcastCard({
                     </p>
                   ) : null}
                   <p className="text-sm leading-relaxed text-slate-700">{SEARCH_BROADCAST_VERIFICATION_FOLLOWUP}</p>
-                  <Link
-                    href={searchBroadcastVerificationHref(returnPath)}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#001F3F] px-3 text-sm font-bold text-white"
-                  >
-                    {SEARCH_BROADCAST_VERIFY_CTA}
-                  </Link>
-                  <button
-                    type="button"
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F]"
-                    onClick={() => {
-                      closeDialog();
-                      document.getElementById(SEARCH_BROADCAST_RESULTS_ANCHOR)?.scrollIntoView({
-                        behavior: "smooth",
-                        block: "start"
-                      });
-                    }}
-                  >
-                    {SEARCH_BROADCAST_BACK_CTA}
-                  </button>
+                  {dialog.success ? null : (
+                    <>
+                      <Link
+                        href={searchBroadcastVerificationHref(returnPath)}
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#001F3F] px-3 text-sm font-bold text-white"
+                      >
+                        {SEARCH_BROADCAST_VERIFY_CTA}
+                      </Link>
+                      <button
+                        type="button"
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F]"
+                        onClick={() => {
+                          closeDialog();
+                          document.getElementById(SEARCH_BROADCAST_RESULTS_ANCHOR)?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start"
+                          });
+                        }}
+                      >
+                        {SEARCH_BROADCAST_BACK_CTA}
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : null}
               {dialog.success && broadcastId ? (
-                <button
-                  type="button"
-                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F] disabled:opacity-60"
-                  disabled={cancelling}
-                  onClick={() => void cancelBroadcast()}
-                >
-                  {cancelling ? "מבטלים…" : "ביטול הפנייה"}
-                </button>
+                <>
+                  <Link
+                    href={`/parent/dashboard#${PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR}`}
+                    className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#001F3F] px-3 text-sm font-bold text-white"
+                  >
+                    ניהול הפניות הפעילות
+                  </Link>
+                  {confirmingCancel ? (
+                    <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-2 text-sm leading-snug text-[#001F3F]">
+                      <p>לבטל את הפנייה? הבייביסיטריות יקבלו הודעה שאין צורך להגיב.</p>
+                      <button
+                        type="button"
+                        className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold disabled:opacity-60"
+                        disabled={cancelling}
+                        onClick={() => void cancelBroadcast()}
+                      >
+                        {cancelling ? "מבטלים…" : "אישור הביטול"}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#001F3F]/20 text-sm font-semibold text-[#001F3F]"
+                      onClick={() => setConfirmingCancel(true)}
+                    >
+                      ביטול הפנייה
+                    </button>
+                  )}
+                </>
               ) : null}
               <button
                 type="button"
@@ -515,6 +593,15 @@ export function SearchBroadcastCard({
           <Megaphone className="h-4 w-4 text-white" aria-hidden />
           {SEARCH_BROADCAST_TITLE}
         </button>
+        {activeBroadcastCount > 0 ? (
+          <Link
+            href={`/parent/dashboard#${PARENT_ACTIVE_SEARCH_BROADCASTS_ANCHOR}`}
+            data-active-search-broadcasts
+            className="inline-flex min-h-11 items-center rounded-xl border border-[#001F3F] bg-white px-3 text-sm font-bold text-[#001F3F]"
+          >
+            פניות פעילות ({activeBroadcastCount})
+          </Link>
+        ) : null}
         <button
           type="button"
           className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#001F3F]/20 bg-white text-[#001F3F]"

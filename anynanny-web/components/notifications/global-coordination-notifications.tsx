@@ -57,6 +57,7 @@ import {
   fetchUnreadOpenIntroductoryInquiryNotifications,
   fetchUnreadPaymentCompletionNotifications,
   isAdminBroadcastNotificationKind,
+  isCancelledSearchBroadcastNotice,
   isCoordinationNotificationKind,
   isGlobalOperationalNotificationKind,
   mergeActionableSearchBroadcasts,
@@ -80,6 +81,10 @@ import { INQUIRY_VIEWED_EVENT } from "@/lib/inquiries/messages";
 import { markNotificationsReadBestEffort } from "@/lib/notifications/read-state";
 import { SearchBroadcastInterestNotice } from "@/components/parent/search-broadcast-interest-notice";
 import { SearchBroadcastIncomingNotice } from "@/components/sitter/search-broadcast-incoming-notice";
+import {
+  OPERATIONAL_NOTICE_STACK_BOTTOM,
+  OPERATIONAL_NOTICE_STACK_TOP
+} from "@/lib/navigation/app-side-drawer";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { removeRealtimeChannel, subscribePostgresChanges } from "@/lib/supabase/subscribe-postgres-changes";
 
@@ -755,12 +760,13 @@ export function GlobalCoordinationNotifications() {
     ) : null}
     {floatingItems.length > 0 || questionLookupError ? (
     <div
-      className="pointer-events-none fixed inset-x-0 top-12 z-[60] px-2 pt-1.5 sm:px-3"
-      style={{ top: "calc(3rem + env(safe-area-inset-top, 0px))" }}
+      className="pointer-events-none fixed inset-x-0 z-[60] px-2"
+      style={{ top: OPERATIONAL_NOTICE_STACK_TOP, bottom: OPERATIONAL_NOTICE_STACK_BOTTOM }}
+      data-operational-notice-stack
       dir="rtl"
       aria-live="polite"
     >
-      <div className="pointer-events-none mx-auto flex max-h-[min(70vh,26rem)] w-full max-w-sm flex-col gap-2 overflow-y-auto overscroll-y-contain sm:mx-0 sm:ms-4 sm:me-auto">
+      <div className="pointer-events-none mx-auto flex h-full max-h-full w-full max-w-sm flex-col gap-2 overflow-y-auto overscroll-y-contain sm:mx-0 sm:ms-4 sm:me-auto">
         {questionLookupError ? (
           <div className="pointer-events-auto rounded-2xl border border-amber-300 bg-amber-50 p-3 text-right text-sm text-[#001F3F]" role="alert">
             <p>{questionLookupError} השאלה לא סומנה כנענתה.</p>
@@ -783,13 +789,29 @@ export function GlobalCoordinationNotifications() {
         ) : null}
         {floatingItems.map((item) => {
           const tone = toneForKind(item.kind);
-          const schedule = coordinationScheduleLabel(item.payload);
+          const declinedResponse =
+            item.kind === "search_broadcast_response" && String(item.payload.decision ?? "") === "declined";
+          const cancelledBroadcast = isCancelledSearchBroadcastNotice({
+            kind: item.kind,
+            dedupeKey: item.dedupe_key,
+            payload: item.payload
+          });
+          const closesNotice = declinedResponse || cancelledBroadcast;
+          const schedule = closesNotice ? null : coordinationScheduleLabel(item.payload);
           const bookingHref = coordinationBookingHref(item.kind, role, item.payload);
           const chatHref = isCoordinationNotificationKind(item.kind)
             ? coordinationChatHref(role, item.payload)
             : null;
 
-          if (item.kind === "search_broadcast" && role === "sitter") {
+          if (
+            item.kind === "search_broadcast" &&
+            role === "sitter" &&
+            !isCancelledSearchBroadcastNotice({
+              kind: item.kind,
+              dedupeKey: item.dedupe_key,
+              payload: item.payload
+            })
+          ) {
             return (
               <SearchBroadcastIncomingNotice
                 key={item.id}
@@ -855,7 +877,7 @@ export function GlobalCoordinationNotifications() {
                       <p className="mt-1 break-words text-[12px] leading-snug text-current/75">{item.body}</p>
                     ) : null}
                     <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2">
-                      {chatHref ? (
+                      {chatHref && !closesNotice ? (
                         <button
                           type="button"
                           className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-current/20 bg-white/80 px-2.5 text-[12px] font-semibold"
@@ -868,9 +890,19 @@ export function GlobalCoordinationNotifications() {
                       <button
                         type="button"
                         className="inline-flex min-h-11 items-center rounded-xl bg-[#001F3F] px-3 text-[12px] font-bold text-white"
-                        onClick={() => void openHref(item, bookingHref)}
+                        onClick={() => {
+                          if (closesNotice) {
+                            dismissPopup(item.id, {
+                              markRead: false,
+                              kind: item.kind,
+                              dedupeKey: item.dedupe_key
+                            });
+                            return;
+                          }
+                          void openHref(item, bookingHref);
+                        }}
                       >
-                        {operationalCardActionLabel(item.kind, item.payload)}
+                        {operationalCardActionLabel(item.kind, item.payload, item.dedupe_key)}
                       </button>
                     </div>
                   </div>

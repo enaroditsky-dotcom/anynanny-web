@@ -4,6 +4,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   applyOperationalEventPopupChange,
+  mapCoordinationNotificationRow,
+  operationalCardActionLabel,
   capLiveOperationalEventPopups,
   GLOBAL_OPERATIONAL_NOTIFICATION_KINDS,
   mapActionableSearchBroadcastRow,
@@ -11,7 +13,6 @@ import {
   OPERATIONAL_CARD_NOTIFICATION_KINDS,
   OPERATIONAL_EVENT_POPUP_DURATION_MS,
   isGlobalOperationalNotificationKind,
-  operationalCardActionLabel,
   shouldAutoDismissOperationalPopup,
   shouldPresentOperationalEventPopup,
   type CoordinationNotification
@@ -500,5 +501,42 @@ const dashboardInsert = applyOperationalEventPopupChange(
 );
 assert.equal(dashboardInsert.length, 1);
 assert.equal(dashboardInsert[0]?.kind, "search_broadcast");
+
+const garbledDecline = mapCoordinationNotificationRow({
+  id: "decline-1",
+  kind: "search_broadcast_response",
+  title: "????",
+  body: "????",
+  payload: { decision: "declined", broadcast_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+  created_at: "2026-12-15T12:00:00.000Z",
+  read_at: null,
+  dedupe_key: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:sitter"
+});
+assert.equal(garbledDecline?.title, "עדכון לגבי הפנייה שלך");
+assert.equal(garbledDecline?.body, "הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה.");
+assert.ok([...String(garbledDecline?.title)].some((char) => char >= "א" && char <= "ת"));
+assert.equal(
+  operationalCardActionLabel("search_broadcast_response", { decision: "declined" }),
+  "סגירה"
+);
+assert.equal(
+  operationalCardActionLabel("search_broadcast_response", { decision: "interested" }),
+  "להמשך תיאום"
+);
+const garbledInterest = mapCoordinationNotificationRow({
+  id: "interest-1",
+  kind: "search_broadcast_response",
+  title: "????",
+  body: "????",
+  payload: {
+    decision: "interested",
+    broadcast_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    sitter_id: "22222222-2222-4222-8222-222222222222"
+  },
+  created_at: "2026-12-15T12:00:00.000Z",
+  read_at: null
+});
+assert.equal(garbledInterest?.title, "יש בייביסיטרית שמעוניינת!");
+assert.doesNotMatch(String(garbledInterest?.body), /להמשך תיאום|שליחת פנייה/);
 
 console.log("global operational notification cards ok");

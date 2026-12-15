@@ -27,6 +27,12 @@ export const SEARCH_BROADCAST_INTEREST_NOTE = "הבעת עניין אינה אי
 export const SEARCH_BROADCAST_INTEREST_TITLE = "יש בייביסיטרית שמעוניינת!";
 export const SEARCH_BROADCAST_INTEREST_BODY =
   "הבייביסיטרית הגיבה בחיוב לפנייה שלך וציינה שהיא פנויה ומעוניינת.";
+export const SEARCH_BROADCAST_DECLINED_TITLE = "עדכון לגבי הפנייה שלך";
+export const SEARCH_BROADCAST_DECLINED_BODY = "הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה.";
+export const SEARCH_BROADCAST_DECLINED_ACTION = "סגירה";
+export const SEARCH_BROADCAST_CANCELLED_TITLE = "הפנייה בוטלה";
+export const SEARCH_BROADCAST_CANCELLED_BODY = "הפנייה מחיפוש בוטלה. אין צורך להגיב.";
+export const SEARCH_BROADCAST_SENT_TITLE = "הפנייה נשלחה בהצלחה!";
 export const SEARCH_BROADCAST_INQUIRY_ACTION = "שליחת פנייה";
 export const SEARCH_BROADCAST_BOOKING_ACTION = "הזמנת משמרת";
 export const SEARCH_BROADCAST_PROFILE_ACTION = "פרופיל וחוות דעת";

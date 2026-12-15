@@ -11,6 +11,12 @@ export const APP_SIDE_DRAWER_TITLE_ID = "app-side-drawer-title";
 export const APP_SIDE_DRAWER_WIDTH = "min(78vw, 340px)";
 /** Matches the app header: safe-area padding plus the 5.2rem logo row. */
 export const APP_SIDE_DRAWER_TOP = "calc(5.2rem + env(safe-area-inset-top, 0px))";
+/** Operational cards start just below that header, not at a 3rem guess. */
+export const OPERATIONAL_NOTICE_STACK_TOP =
+  "calc(5.2rem + env(safe-area-inset-top, 0px) + 0.375rem)";
+/** Clears the fixed bottom navigation and the device safe area. */
+export const OPERATIONAL_NOTICE_STACK_BOTTOM =
+  "calc(6.5rem + var(--anynanny-now-dock, 0px) + env(safe-area-inset-bottom, 0px))";
 /**
  * Clearance inside the panel so logout stays at the top of the fixed nav.
  * The panel itself continues to the viewport bottom, wallpaper included.

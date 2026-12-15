@@ -8,6 +8,7 @@ import {
   SEARCH_BROADCAST_BOOKING_ACTION,
   SEARCH_BROADCAST_HELP,
   SEARCH_BROADCAST_INQUIRY_ACTION,
+  SEARCH_BROADCAST_SENT_TITLE,
   SEARCH_BROADCAST_INTEREST_BODY,
   SEARCH_BROADCAST_INTEREST_TITLE,
   SEARCH_BROADCAST_INTERESTED_LABEL,
@@ -495,7 +496,8 @@ assert.match(parentCards, /פנייה פעילה לבייביסיטריות/);
 assert.match(parentCards, /צפייה בתגובות/);
 assert.match(parentCards, /ביטול הפנייה/);
 assert.match(parentCards, /\/api\/parent\/search-broadcast\/cancel/);
-assert.match(parentCards, /summarizeParentSearchBroadcastResponses/);
+assert.match(parentCards, /fetchParentActiveSearchBroadcasts/);
+assert.match(read("lib/broadcast/parent-active-search-broadcast.ts"), /summarizeParentSearchBroadcastResponses/);
 assert.doesNotMatch(parentCards, /ParentActiveNowDock|broadcast_alerts|tel:|\/api\/profile\/phone/);
 assert.match(read("components/parent/parent-dashboard-client.tsx"), /ParentActiveSearchBroadcasts/);
 
@@ -534,6 +536,47 @@ assert.match(host, /data-search-broadcast-parked/);
 assert.match(host, /פניות חיפוש פתוחות/);
 assert.doesNotMatch(host, /respond_search_broadcast\([^)]*declined/);
 assert.doesNotMatch(host, /fetchUnreadCoordinationNotifications/);
+const repair = read("supabase/migrations/20261215161500_search_broadcast_notification_text.sql");
+const deployed = read("supabase/migrations/20261213153000_search_broadcast.sql");
+function functionBody(source: string, name: string): string {
+  const start = source.indexOf(`create or replace function public.${name}`);
+  const end = source.indexOf("$$;", start);
+  assert.ok(start >= 0 && end > start, name);
+  return source.slice(start, end + 3).replace(/\r\n/g, "\n");
+}
+assert.equal(functionBody(repair, "submit_search_broadcast"), functionBody(deployed, "submit_search_broadcast"));
+assert.equal(functionBody(repair, "cancel_search_broadcast"), functionBody(deployed, "cancel_search_broadcast"));
+assert.equal(
+  functionBody(repair, "respond_search_broadcast")
+    .replace("עדכון לגבי הפנייה שלך", "הפנייה לא רלוונטית")
+    .replace(
+      "הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה.",
+      "בייביסיטרית עדכנה שהפנייה אינה רלוונטית עבורה. אין משמרת חדשה."
+    ),
+  functionBody(deployed, "respond_search_broadcast")
+);
+assert.match(repair, /^begin;/m);
+assert.match(repair, /^commit;/m);
+assert.doesNotMatch(repair, /^\s*create table/im);
+assert.doesNotMatch(repair, /^\s*drop column/im);
+assert.doesNotMatch(repair, /^\s*drop policy/im);
+assert.doesNotMatch(repair, /^\s*drop function/im);
+assert.doesNotMatch(repair, /^\s*grant select on table/im);
+assert.doesNotMatch(repair, /arrival_range/);
+assert.match(repair, /עדכון לגבי הפנייה שלך/);
+assert.match(repair, /הבייביסיטרית ציינה שהפנייה אינה רלוונטית עבורה\./);
+assert.match(repair, /update public\.notifications/);
+assert.doesNotMatch(repair, /title !~ '\[א-ת\]'/);
+assert.equal(repair.slice(repair.indexOf("update public.notifications")).includes("insert into public.notifications"), false);
+assert.equal(SEARCH_BROADCAST_SENT_TITLE, "הפנייה נשלחה בהצלחה!");
+assert.match(read("components/parent/search-broadcast-card.tsx"), /SEARCH_BROADCAST_SENT_TITLE/);
+assert.match(read("components/parent/search-broadcast-card.tsx"), /ניהול הפניות הפעילות/);
+assert.match(read("components/parent/search-broadcast-card.tsx"), /פניות פעילות \(/);
+assert.match(read("components/parent/search-broadcast-card.tsx"), /fetchParentActiveSearchBroadcasts/);
+const repairBytes = readFileSync(resolve(root, "supabase/migrations/20261215161500_search_broadcast_notification_text.sql"));
+assert.ok(repairBytes.includes(Buffer.from("עדכון לגבי הפנייה שלך", "utf8")));
+assert.notEqual(repairBytes[0], 0xff);
+assert.notEqual(repairBytes[1], 0xfe);
 
 function takeQuotaSlot(replayFlag: boolean) {
   const decision = broadcastSubmissionDecision({
