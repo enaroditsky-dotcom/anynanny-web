@@ -33,8 +33,13 @@ import {
 } from "@/lib/sitter/sitter-profile";
 import type { ProfileRole } from "@/lib/supabase/profiles";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { SignupEmailVerificationScreen } from "@/components/auth/signup-email-verification-screen";
 import { AnyNannyScreenBrand } from "@/components/brand/anynanny-screen-brand";
 import { PasswordPeekField } from "@/components/auth/password-peek-field";
+import {
+  signupEmailRedirectTo,
+  signupRequiresEmailVerification
+} from "@/lib/auth/signup-email-pending";
 
 type RegistrationClient = NonNullable<ReturnType<typeof getSupabaseBrowserClient>>;
 
@@ -123,6 +128,7 @@ function RegisterInner() {
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [legalError, setLegalError] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
   useEffect(() => {
     setAgeGatePassed(false);
@@ -176,6 +182,7 @@ function RegisterInner() {
 
     const trimmedFirst = firstName.trim();
     const trimmedLast = lastName.trim();
+    const submittedEmail = email.trim();
     const legalAcceptance = createLegalAcceptanceRecord();
     const marketingConsentRecord = createRegistrationMarketingConsent(marketingConsent);
     const expertPatch = isExpert
@@ -189,10 +196,10 @@ function RegisterInner() {
 
     try {
       const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: submittedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/verified`,
+          emailRedirectTo: signupEmailRedirectTo(window.location.origin),
           data: {
             role,
             first_name: trimmedFirst,
@@ -269,7 +276,14 @@ function RegisterInner() {
         }
       }
 
-      alert("ההרשמה הצליחה! נא לאשר את האימייל שנשלח אליך.");
+      if (signupRequiresEmailVerification({
+        session: data.session,
+        user: data.user
+      })) {
+        setPassword("");
+        setPendingVerificationEmail(submittedEmail);
+        return;
+      }
 
       router.push(
         isExpert
@@ -288,6 +302,33 @@ function RegisterInner() {
       setLoading(false);
     }
   };
+
+  if (pendingVerificationEmail) {
+    const pendingEmail = pendingVerificationEmail;
+    return (
+      <SignupEmailVerificationScreen
+        email={pendingEmail}
+        resendSignupEmail={(address) => {
+          if (!supabase) {
+            return Promise.resolve({
+              error: {
+                message: "Failed to fetch",
+                name: "AuthRetryableFetchError",
+                status: 0
+              }
+            });
+          }
+          return supabase.auth.resend({
+            type: "signup",
+            email: address,
+            options: {
+              emailRedirectTo: signupEmailRedirectTo(window.location.origin)
+            }
+          });
+        }}
+      />
+    );
+  }
 
   if (!role) {
     return (

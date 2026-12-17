@@ -167,8 +167,8 @@ async function main() {
   assert.equal(EMAIL_VERIFIED_LOGIN_CTA, "להתחברות");
   assert.equal(EMAIL_VERIFY_EXPIRED_TITLE, "הקישור פג תוקף או שגוי");
 
-  assert.match(register, /emailRedirectTo: `\$\{window\.location\.origin\}\/auth\/verified`/);
-  assert.match(signUp, /emailRedirectTo: `\$\{window\.location\.origin\}\/auth\/verified`/);
+  assert.match(register, /emailRedirectTo: signupEmailRedirectTo\(window\.location\.origin\)/);
+  assert.match(signUp, /emailRedirectTo: signupEmailRedirectTo\(window\.location\.origin\)/);
 
   assert.match(resetPassword, /exchangeCodeForSession/);
   assert.match(resetPassword, /type: "recovery"/);
