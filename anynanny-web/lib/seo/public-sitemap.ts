@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { BABYSITTER_CITIES, babysitterCityPath } from "@/lib/marketing/babysitter-cities";
+import { SITTER_CHAPTERS } from "@/lib/marketing/content-pages";
 
 /** Canonical production origin. Sitemap URLs are absolute so they do not follow the request host. */
 export const SITE_ORIGIN = "https://www.anynanny.org";
@@ -61,6 +62,13 @@ export const SEO_LANDING_PAGES: readonly PublicSitemapPage[] = [
     changeFrequency: "monthly",
     priority: 0.7
   },
+  ...SITTER_CHAPTERS.map(
+    (chapter): PublicSitemapPage => ({
+      path: chapter.path,
+      changeFrequency: "monthly",
+      priority: 0.6
+    })
+  ),
   {
     path: "/jobs/students",
     changeFrequency: "weekly",

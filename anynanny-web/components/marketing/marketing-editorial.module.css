@@ -1,0 +1,445 @@
+.crumbs {
+  margin: 0 0 0.35rem;
+}
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+  color: #4d6478;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.crumbs a {
+  color: #001f3f;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  text-decoration: underline;
+}
+
+.crumbs [aria-current="page"] {
+  color: #153758;
+  font-weight: 700;
+}
+
+.statement {
+  align-self: center;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(100%, 440px);
+  margin: 0 auto 0.3rem;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  box-shadow: 0 5px 14px rgba(0, 52, 91, 0.16);
+  text-align: center;
+}
+
+.statementLabel {
+  margin: 0;
+  padding: 0.12rem 0.4rem 0.14rem;
+  background: #00345b;
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.statementBody {
+  padding: 0.26rem 0.38rem 0.3rem;
+  background: #187b35;
+  color: #fff;
+}
+
+.statementLead,
+.statementPrice,
+.statementAccess {
+  margin: 0;
+  color: #fff;
+  font-weight: 800;
+  line-height: 1.22;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.statementLead {
+  font-size: clamp(0.82rem, 1.5vw, 0.95rem);
+}
+
+.statementPrice,
+.statementAccess {
+  margin-top: 0.04rem;
+  font-size: clamp(0.74rem, 1.3vw, 0.84rem);
+}
+
+.topBadges {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0.75rem auto 0.15rem;
+  padding: 0 0.75rem;
+}
+
+.topBadgeLink {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.topBadges img {
+  display: block;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+}
+
+/* Visible ink, not the file box. The Play PNG is 646×250 with a 564×168 badge.
+   The App Store SVG is 121.664×42 with a hairline of padding. These heights make
+   the painted pills the same height. Width follows each official ratio. */
+.topBadges img[src$="app-store-badge-he.svg"] {
+  height: 54px;
+}
+
+.topBadges img[src$="google-play-badge-en.png"] {
+  height: 76px;
+}
+
+.heading {
+  margin: 0 0 0.8rem;
+  color: #001f3f;
+  font-size: clamp(1.7rem, 3vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.body {
+  min-width: 0;
+}
+
+.section {
+  margin: 0 0 1.15rem;
+}
+
+.accordionGroup {
+  margin: 0 0 0.45rem;
+}
+
+.accordion {
+  border: 1px solid rgba(0, 31, 63, 0.12);
+  border-radius: 0.85rem;
+  background: #fff;
+}
+
+.accordionSummary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.85rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.accordionSummary::-webkit-details-marker {
+  display: none;
+}
+
+.accordionSummary:focus-visible {
+  outline: 3px solid #001f3f;
+  outline-offset: 3px;
+  border-radius: 0.75rem;
+}
+
+.accordionSummary h2 {
+  flex: 1;
+  margin: 0;
+  color: #001f3f;
+  font-size: clamp(1.05rem, 2vw, 1.28rem);
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  color: #187b35;
+  transition: transform 160ms ease;
+}
+
+.chevron svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.accordion[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.accordionPanel {
+  padding: 0.05rem 0.85rem 0.7rem;
+}
+
+.accordion[open] .accordionPanel {
+  animation: accordionIn 160ms ease;
+}
+
+@keyframes accordionIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.accordion.prominent {
+  border-color: rgba(35, 122, 50, 0.35);
+  background: #f7fbf8;
+}
+
+.section h2 {
+  margin: 0 0 0.55rem;
+  color: #001f3f;
+  font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.section p,
+.closing {
+  margin: 0 0 0.75rem;
+  color: #153758;
+  font-size: 1.05rem;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.prominent {
+  margin-bottom: 1.15rem;
+  padding: 0.15rem 0.95rem 0.2rem;
+  border-inline-start: 4px solid #237a32;
+  background: #f7fbf8;
+}
+
+.closing {
+  color: #001f3f;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.ctaRow {
+  margin: 0.35rem 0 0.9rem;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.05rem;
+  border-radius: 999px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.primary {
+  border: 2px solid #237a32;
+  background: #237a32;
+  color: #fff;
+}
+
+.secondary {
+  border: 2px solid #001f3f;
+  background: transparent;
+  color: #001f3f;
+}
+
+.primary:hover,
+.secondary:hover {
+  filter: brightness(1.05);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.card:focus-visible,
+.crumbs a:focus-visible,
+.guideBack:focus-visible {
+  outline: 3px solid #001f3f;
+  outline-offset: 3px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 0.4rem 0 0.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid rgba(0, 31, 63, 0.14);
+  border-radius: 1rem;
+  background: #fff;
+  color: #001f3f;
+  text-decoration: none;
+}
+
+.card:hover {
+  border-color: #237a32;
+  background: #f7fbf8;
+}
+
+.cardIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.8rem;
+  background: #e8f6ea;
+  color: #237a32;
+}
+
+.card strong {
+  display: block;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.card span {
+  display: block;
+  margin-top: 0.28rem;
+  color: #153758;
+  font-size: 0.98rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.conversion {
+  margin-top: 1.35rem;
+  padding: 0.85rem 0 0.15rem;
+  border-top: 1px solid rgba(0, 31, 63, 0.1);
+}
+
+.ctaStack {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.guideNav {
+  margin: 1.2rem 0 0;
+}
+
+.guideBack {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #001f3f;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.guideBack:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .accordion[open] .accordionPanel {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .statementLead,
+  .statementPrice,
+  .statementAccess {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .statement {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .topBadges {
+    gap: 0.7rem;
+    margin-top: 0.55rem;
+    padding-inline: 0.5rem;
+  }
+
+  .topBadges img[src$="app-store-badge-he.svg"] {
+    height: 48px;
+  }
+
+  .topBadges img[src$="google-play-badge-en.png"] {
+    height: 67px;
+  }
+
+  .accordionSummary {
+    min-height: 3.25rem;
+  }
+
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .primary,
+  .secondary {
+    width: 100%;
+  }
+}

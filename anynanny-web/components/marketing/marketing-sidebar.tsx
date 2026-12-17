@@ -21,6 +21,8 @@ import {
   X
 } from "lucide-react";
 import { AnyNannyLogo } from "@/components/brand/anynanny-logo";
+import { MarketingStoreBadges } from "@/components/marketing/marketing-store-badges";
+import { APP_LANDING_APP_STORE_URL, APP_LANDING_GOOGLE_PLAY_URL } from "@/lib/marketing/app-landing";
 import { type MarketingChapterId } from "@/lib/marketing/chapters";
 import {
   AI_COMING_SOON_LABEL,
@@ -29,6 +31,7 @@ import {
   MARKETING_SITE_NAV_ID,
   SITE_NAV_ITEMS,
   destinationHref,
+  withStoreCampaign,
   type SiteNavDestination,
   type SiteNavIconName,
   type SiteNavLink,
@@ -84,7 +87,10 @@ export function MarketingSidebar({
   onClose,
   activeChapterId,
   activePath = "",
-  onChapter
+  onChapter,
+  campaignSearch = "",
+  showStoreBadges = false,
+  storePageId
 }: {
   open: boolean;
   onClose: () => void;
@@ -92,6 +98,8 @@ export function MarketingSidebar({
   activePath?: string;
   onChapter: (id: MarketingChapterId) => void;
   campaignSearch?: string;
+  showStoreBadges?: boolean;
+  storePageId?: string;
 }) {
   const searchId = useId();
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -276,6 +284,16 @@ export function MarketingSidebar({
           ))}
 
           {searchControls}
+          {showStoreBadges ? (
+            <MarketingStoreBadges
+              className={styles.sidebarStores}
+              linkClassName={styles.sidebarStoreLink}
+              appStoreHref={withStoreCampaign(APP_LANDING_APP_STORE_URL, campaignSearch)}
+              playHref={withStoreCampaign(APP_LANDING_GOOGLE_PLAY_URL, campaignSearch)}
+              pageId={storePageId}
+              placement="sidebar"
+            />
+          ) : null}
         </nav>
       </aside>
     </>

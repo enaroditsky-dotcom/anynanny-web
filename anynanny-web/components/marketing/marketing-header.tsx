@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode, RefObject } from "react";
-import { Menu } from "lucide-react";
+import { House, Menu } from "lucide-react";
 import { MARKETING_TOGETHER } from "@/lib/marketing/copy";
 import { storyChapterHref } from "@/lib/marketing/chapters";
 import { MARKETING_SITE_NAV_ID } from "@/lib/marketing/site-nav";
@@ -36,7 +36,8 @@ export function MarketingHeader({
   homeHref = storyChapterHref("home"),
   loginHref,
   headerClassName,
-  storeBadges
+  storeBadges,
+  contentLayout = false
 }: {
   navOpen: boolean;
   onToggleNav: () => void;
@@ -46,7 +47,44 @@ export function MarketingHeader({
   loginHref: string;
   headerClassName?: string;
   storeBadges?: ReactNode;
+  contentLayout?: boolean;
 }) {
+  if (contentLayout) {
+    return (
+      <header className={[styles.header, styles.headerContent].filter(Boolean).join(" ")} data-marketing-header>
+        <div className={styles.contentHeaderBar}>
+          <a
+            href={homeHref}
+            className={`${styles.contentHeaderButton} ${styles.contentHeaderBack}`}
+            aria-label="חזרה לדף הבית"
+            data-press=""
+          >
+            <House aria-hidden className={styles.contentHomeIcon} />
+            <span className={styles.contentHomeLabel}>חזרה לדף הבית</span>
+          </a>
+          <p className={styles.contentHeaderSlogan}>
+            <span className={styles.headerSloganText}>פשוט למצוא זמן לחיים!</span>
+          </p>
+          <a href={loginHref} className={`${styles.contentHeaderButton} ${styles.contentHeaderApp}`} data-press="">
+            <span>{MARKETING_TOGETHER.loginLabel}</span>
+          </a>
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className={`${styles.menuButton} ${styles.contentMenuButton}`}
+            aria-label="תפריט האתר"
+            aria-expanded={navOpen}
+            aria-controls={MARKETING_SITE_NAV_ID}
+            onClick={onToggleNav}
+          >
+            <Menu aria-hidden className={styles.menuButtonIcon} />
+            <span className={styles.contentMenuLabel}>תפריט</span>
+          </button>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header
       className={[styles.header, headerClassName, storeBadges ? styles.headerWithStores : ""]

@@ -1,8 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
-import { Briefcase, Coffee, Handshake, Play, ShieldCheck, Sun, Users } from "lucide-react";
 import { ANYNANNY_APP_LOGO_SRC } from "@/components/brand/anynanny-app-logo";
 import { MarketingCopyright } from "@/components/marketing/marketing-copyright";
 import { appLandingSignupHref } from "@/lib/marketing/app-landing";
@@ -11,7 +9,8 @@ import { MARKETING_HOME_H1, MARKETING_HOME_SUPPORT } from "@/lib/marketing/marke
 import { welcomeTopicPath } from "@/lib/marketing/welcome-topics";
 import styles from "./conversion-home.module.css";
 
-const HOME_ART = "/brand/anynanny-home-family-clouds.png?v=3";
+const HOME_ART = "/brand/anynanny-home-family-clouds-desktop.png?v=4";
+const WELCOME_ART = "/brand/cloud-icons/welcome.png";
 
 const CLOUD_LOBES: Array<Array<[number, number, number, number]>> = [
   [
@@ -46,17 +45,19 @@ const CLOUDS: Array<{
   key: string;
   href: string;
   label: string;
+  desktopLabel: string;
   className: string;
-  icon: LucideIcon;
+  art: string;
+  artClass: string;
   shape: number;
 }> = [
-  { key: "meet", href: welcomeTopicPath("meet"), label: "בואו להכיר את AnyNanny", className: styles.meet, icon: Handshake, shape: 0 },
-  { key: "life", href: welcomeTopicPath("life"), label: "פשוט למצוא זמן לחיים", className: styles.life, icon: Sun, shape: 1 },
-  { key: "trust", href: welcomeTopicPath("trust"), label: "להכיר ולהיות בטוחים", className: styles.trust, icon: ShieldCheck, shape: 2 },
-  { key: "parents", href: "/parents", label: "להורים — קצת זמן לעצמכם", className: styles.parents, icon: Coffee, shape: 3 },
-  { key: "sitters", href: welcomeTopicPath("sitters"), label: "לבייביסיטריות — מקום לעבודה הטובה שלכן", className: styles.sitters, icon: Briefcase, shape: 1 },
-  { key: "peek", href: welcomeTopicPath("preview"), label: "בואו נציץ פנימה", className: styles.peek, icon: Play, shape: 2 },
-  { key: "respect", href: welcomeTopicPath("respect"), label: "כבוד וביטחון מתחילים בהדדיות", className: styles.respect, icon: Users, shape: 0 }
+  { key: "meet", href: welcomeTopicPath("meet"), label: "מה זה AnyNanny?", desktopLabel: "מה זה AnyNanny?", className: styles.meet, art: "/brand/cloud-icons/about.png", artClass: styles.artMeet, shape: 0 },
+  { key: "life", href: welcomeTopicPath("life"), label: "מפה לאוזן?", desktopLabel: "מפה לאוזן?", className: styles.life, art: "/brand/cloud-icons/whisper.png", artClass: styles.artLife, shape: 1 },
+  { key: "trust", href: welcomeTopicPath("trust"), label: "נעים להכיר", desktopLabel: "נעים להכיר", className: styles.trust, art: "/brand/cloud-icons/handshake.png", artClass: styles.artTrust, shape: 2 },
+  { key: "parents", href: "/parents", label: "להורים", desktopLabel: "להורים", className: styles.parents, art: "/brand/cloud-icons/parents.png", artClass: styles.artParents, shape: 3 },
+  { key: "sitters", href: welcomeTopicPath("sitters"), label: "לבייביסיטר", desktopLabel: "לבייביסיטר", className: styles.sitters, art: "/brand/cloud-icons/babysitter.png", artClass: styles.artSitters, shape: 1 },
+  { key: "peek", href: welcomeTopicPath("preview"), label: "בואו נציץ פנימה", desktopLabel: "בואו נציץ פנימה", className: styles.peek, art: "/brand/cloud-icons/preview.png", artClass: styles.artPeek, shape: 2 },
+  { key: "respect", href: welcomeTopicPath("respect"), label: "ב-AnyNanny תמיד מדרגים", desktopLabel: "ב-AnyNanny תמיד מדרגים", className: styles.respect, art: "/brand/cloud-icons/rating.png", artClass: styles.artRespect, shape: 0 }
 ];
 
 function CloudSilhouette({ shape }: { shape: number }) {
@@ -114,25 +115,33 @@ export function ConversionHome({ campaignSearch = "" }: { campaignSearch?: strin
         <div className={styles.stage}>
           <div className={styles.art}>
             <img className={styles.artImage} src={HOME_ART} alt="" />
+            <div className={styles.iconLayer} aria-hidden="true">
+              {CLOUDS.map((cloud) => (
+                <img key={cloud.key} className={`${styles.cloudArt} ${cloud.artClass}`} src={cloud.art} alt="" draggable={false} />
+              ))}
+            </div>
+            <img className={styles.welcomeArt} src={WELCOME_ART} alt="" draggable={false} />
+            <p className={styles.welcomeCloud}>
+              <span>ברוכים הבאים</span>
+              <span>ל־AnyNanny!</span>
+            </p>
             <h1 className={styles.welcomeTitle}>{MARKETING_HOME_H1}</h1>
             <p className={styles.welcomePrompt}>{MARKETING_HOME_SUPPORT}</p>
             <div className={styles.cloudField}>
-            {CLOUDS.map((cloud) => {
-              const Icon = cloud.icon;
-              return (
+            {CLOUDS.map((cloud) => (
                 <Link key={cloud.key} className={`${styles.cloud} ${cloud.className}`} href={cloud.href}>
                   <span className={styles.cloudTilt}>
                     <span className={styles.cloudRear} aria-hidden="true" />
                     <span className={styles.cloudFront} aria-hidden="true" />
                     <CloudSilhouette shape={cloud.shape} />
                     <span className={styles.cloudBody}>
-                      <Icon className={styles.cloudIcon} aria-hidden="true" />
+                      <img className={styles.cloudIcon} src={cloud.art} alt="" draggable={false} />
                       <span className={styles.cloudLabel}>{cloud.label}</span>
+                      <span className={styles.cloudLabelDesktop}>{cloud.desktopLabel}</span>
                     </span>
                   </span>
                 </Link>
-              );
-            })}
+            ))}
             </div>
           </div>
         </div>

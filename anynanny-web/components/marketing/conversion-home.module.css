@@ -110,6 +110,63 @@
   object-fit: fill;
 }
 
+.iconLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cloudArt,
+.welcomeArt {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.artMeet { left: 24.93%; top: 18.78%; width: 3.38%; height: 6.66%; }
+.artLife { left: 66.5%; top: 20.9%; width: 5.73%; height: 8.48%; }
+.artTrust { left: 17.75%; top: 46.03%; width: 5.85%; height: 5.15%; }
+.artRespect { left: 75.91%; top: 44.82%; width: 3.48%; height: 5.15%; }
+.artParents { left: 24.49%; top: 66.32%; width: 4.44%; height: 7.57%; }
+.artSitters { left: 70.35%; top: 66.32%; width: 4.17%; height: 9.69%; }
+.artPeek { left: 47.27%; top: 72.99%; width: 4.44%; height: 9.69%; }
+
+.welcomeArt {
+  left: 48.46%;
+  top: 37.86%;
+  width: 6.15%;
+  height: 7.27%;
+}
+
+.welcomeCloud {
+  position: absolute;
+  z-index: 2;
+  left: 36%;
+  width: 31%;
+  top: 45.6%;
+  height: 20%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0;
+  color: #08203f;
+  font-family: var(--font-varela-round), "Varela Round", Rubik, sans-serif;
+  font-weight: 800;
+  font-size: 6.9cqh;
+  line-height: 1.06;
+  text-align: center;
+  pointer-events: none;
+}
+
+.welcomeCloud span {
+  display: block;
+}
+
 .downloads {
   position: relative;
   z-index: 3;
@@ -255,6 +312,7 @@
 .cloud {
   position: absolute;
   z-index: 1;
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -296,8 +354,21 @@
 }
 
 .cloudLabel {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  z-index: 2;
+  left: 10%;
+  right: 18%;
+  top: 42%;
+  bottom: 14%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #08143a;
+  font-weight: 800;
+  font-size: 2.15cqh;
+  line-height: 1.28;
+  text-align: center;
+  white-space: normal;
 }
 
 .cloud:hover .cloudFront,
@@ -321,6 +392,32 @@
   top: 18.5%;
   width: 19%;
   height: 19.5%;
+}
+
+.meet .cloudLabel,
+.peek .cloudLabel {
+  top: 46%;
+  bottom: 16%;
+}
+
+.trust .cloudLabel {
+  left: 16%;
+  right: 20%;
+  top: 40%;
+}
+
+.life .cloudLabel,
+.parents .cloudLabel {
+  top: 40%;
+  bottom: 16%;
+}
+
+.respect .cloudLabel,
+.sitters .cloudLabel {
+  left: 8%;
+  right: 16%;
+  top: 38%;
+  bottom: 12%;
 }
 
 .life {
@@ -363,6 +460,57 @@
   top: 43.5%;
   width: 19.5%;
   height: 19%;
+}
+
+.cloudLabelDesktop {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .cloudLabel {
+    display: none;
+  }
+
+  .cloudLabelDesktop {
+    position: absolute;
+    z-index: 2;
+    left: 9%;
+    right: 17%;
+    top: 40%;
+    bottom: 13%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #08143a;
+    font-family: var(--font-varela-round), "Varela Round", Rubik, sans-serif;
+    font-weight: 800;
+    font-size: 4cqh;
+    line-height: 1.12;
+    text-align: center;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .meet .cloudLabelDesktop,
+  .peek .cloudLabelDesktop {
+    left: 6%;
+    right: 15%;
+  }
+
+  .life .cloudLabelDesktop {
+    left: 10%;
+    right: 18%;
+    top: 70%;
+    bottom: 10%;
+    white-space: nowrap;
+  }
+
+  .respect .cloudLabelDesktop {
+    left: 5%;
+    right: 16%;
+    top: 36%;
+    bottom: 8%;
+  }
 }
 
 @media (max-width: 63.99rem) {
@@ -541,12 +689,15 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    gap: 0.12rem;
+    gap: 0.38rem;
     width: 100%;
     min-height: 0;
   }
 
-  .artImage {
+  .artImage,
+  .welcomeCloud,
+  .welcomeArt,
+  .iconLayer {
     display: none;
   }
 
@@ -633,20 +784,22 @@
     position: relative;
     z-index: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.28rem;
+    gap: 0.32rem;
     width: 100%;
     min-height: 3rem;
-    padding: 0.78rem 1.05rem 0.88rem;
+    padding: 0.72rem 1.05rem 0.82rem;
   }
 
   .cloudIcon {
     display: block;
-    width: 0.9rem;
-    height: 0.9rem;
+    width: auto;
+    height: 3.05rem;
+    max-width: 46%;
+    object-fit: contain;
     flex-shrink: 0;
-    color: var(--cloud-accent, #2f6f4a);
   }
 
   .cloudTilt {
@@ -660,6 +813,7 @@
     position: relative;
     left: auto;
     top: auto;
+    container-type: normal;
     display: flex;
     flex: 0 0 auto;
     width: 96%;
@@ -674,14 +828,28 @@
     align-self: center;
   }
 
-  .cloudLabel {
+  .cloudLabel,
+  .meet .cloudLabel,
+  .life .cloudLabel,
+  .trust .cloudLabel,
+  .parents .cloudLabel,
+  .sitters .cloudLabel,
+  .peek .cloudLabel,
+  .respect .cloudLabel {
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
     display: block;
     overflow: visible;
-    font-size: clamp(0.9rem, 3.7vw, 1.05rem);
+    color: #001f3f;
+    font-size: clamp(0.92rem, 4.1vw, 1.05rem);
     font-weight: 800;
-    line-height: 1.25;
+    line-height: 1.2;
     text-align: center;
     white-space: normal;
+    text-wrap: balance;
   }
 
   .cloud:hover .cloudTilt {
@@ -699,6 +867,7 @@
     --cloud-fill: #e7f4ff;
     --cloud-shade: #b7d4ee;
     --cloud-accent: #2d6f9c;
+    order: 1;
     width: 94%;
     max-width: 94%;
   }
@@ -708,6 +877,7 @@
     --cloud-fill: #fff6d6;
     --cloud-shade: #ead28a;
     --cloud-accent: #c48912;
+    order: 2;
     width: 100%;
     max-width: 100%;
   }
@@ -717,17 +887,29 @@
     --cloud-fill: #fde9f1;
     --cloud-shade: #e4c0ce;
     --cloud-accent: #b85a78;
+    order: 3;
     width: 92%;
     max-width: 92%;
   }
 
-  .parents {
-    --tilt: 0.9deg;
-    --cloud-fill: #e7f6ea;
-    --cloud-shade: #b7d8be;
-    --cloud-accent: #2f8a46;
+  .respect {
+    --tilt: -1.15deg;
+    --cloud-fill: #e7f6df;
+    --cloud-shade: #c5deb4;
+    --cloud-accent: #3d9442;
+    order: 4;
     width: 98%;
     max-width: 98%;
+  }
+
+  .parents {
+    --tilt: 0.9deg;
+    --cloud-fill: #fff6ea;
+    --cloud-shade: #ead8c0;
+    --cloud-accent: #b4834a;
+    order: 5;
+    width: 94%;
+    max-width: 94%;
   }
 
   .sitters {
@@ -735,6 +917,7 @@
     --cloud-fill: #f3eafc;
     --cloud-shade: #d4c4ea;
     --cloud-accent: #7454a8;
+    order: 6;
     width: 100%;
     max-width: 100%;
   }
@@ -744,17 +927,9 @@
     --cloud-fill: #e8f8df;
     --cloud-shade: #bdd9ae;
     --cloud-accent: #3d9442;
-    width: 90%;
-    max-width: 90%;
-  }
-
-  .respect {
-    --tilt: -1.15deg;
-    --cloud-fill: #e6f2fb;
-    --cloud-shade: #b9d4ea;
-    --cloud-accent: #356fa6;
-    width: 97%;
-    max-width: 97%;
+    order: 7;
+    width: 96%;
+    max-width: 96%;
   }
 
   .downloads {
