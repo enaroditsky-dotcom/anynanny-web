@@ -1,14 +1,26 @@
 .page {
   max-width: 46rem;
   margin: 0 auto;
-  padding: 1.4rem 1.2rem 3rem;
+  padding: 0.2rem 1.2rem 2.2rem;
   color: #153758;
   font-size: 1.05rem;
   line-height: 1.7;
+  overflow-wrap: break-word;
 }
 
-.pageSitters {
-  max-width: 72rem;
+.pageWithArt {
+  display: grid;
+  direction: ltr;
+  grid-template-columns: minmax(16rem, 34rem) minmax(0, 1fr);
+  column-gap: 1.35rem;
+  align-items: start;
+  max-width: 74rem;
+}
+
+.pageWithArt > * {
+  direction: rtl;
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .pagePreview {
@@ -16,7 +28,7 @@
 }
 
 .page h1 {
-  margin: 0.35rem 0 0.8rem;
+  margin: 0.1rem 0 0.4rem;
   color: #001f3f;
   font-size: clamp(1.7rem, 3vw, 2.35rem);
   line-height: 1.25;
@@ -33,30 +45,27 @@
   font-weight: 700;
 }
 
-.art {
-  display: block;
-  width: min(100%, 28rem);
-  height: auto;
-  margin: 0.4rem 0 1rem;
-  border-radius: 1.4rem;
-}
-
-.sitters {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(15rem, 0.85fr);
-  gap: 1.25rem 2rem;
-  align-items: start;
-}
-
-.sittersCopy {
-  min-width: 0;
-}
-
+.art,
 .sittersArt {
   display: block;
   width: 100%;
+  max-width: 34rem;
   height: auto;
-  border-radius: 1.4rem;
+  margin: 0;
+  border-radius: 1.25rem;
+  justify-self: start;
+}
+
+.pageWithArt > .art,
+.pageWithArt > .sittersArt {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.pageWithArt > .art + div,
+.pageWithArt > .sittersArt + div {
+  grid-column: 2;
+  grid-row: 3;
 }
 
 .copy p {
@@ -83,25 +92,15 @@
 }
 
 @media (max-width: 800px) {
-  .sitters {
-    display: flex;
-    flex-direction: column;
-    gap: 0.9rem;
+  .pageWithArt {
+    display: block;
+    direction: rtl;
   }
 
-  .sittersCopy {
-    display: contents;
-  }
-
-  .sitters h1 {
-    order: 1;
-  }
-
+  .art,
   .sittersArt {
-    order: 2;
-  }
-
-  .copy {
-    order: 3;
+    width: min(100%, 36rem);
+    max-width: 100%;
+    margin: 0.15rem auto 0.45rem;
   }
 }

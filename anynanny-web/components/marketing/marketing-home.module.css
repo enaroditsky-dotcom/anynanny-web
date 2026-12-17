@@ -494,6 +494,232 @@ a.joinButton {
   min-width: 0;
 }
 
+.headerContent .contentHeaderBar {
+  position: relative;
+  display: grid;
+  direction: ltr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "back slogan app";
+  align-items: center;
+  column-gap: 0.7rem;
+  min-height: 4.15rem;
+  padding: 0.4rem 0.9rem;
+}
+
+.contentHeaderBack {
+  grid-area: back;
+  justify-self: start;
+}
+
+.contentHomeIcon {
+  display: none;
+}
+
+.contentHeaderApp {
+  grid-area: app;
+  justify-self: end;
+}
+
+.contentHeaderSlogan {
+  grid-area: slogan;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.headerContent .headerSloganText {
+  font-size: clamp(1.05rem, 1.7vw, 2.05rem);
+}
+
+.contentHeaderButton,
+.contentHeaderSlogan {
+  direction: rtl;
+}
+
+.contentHeaderButton {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 12.25rem);
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgba(0, 31, 63, 0.16);
+  border-radius: 999px;
+  background: #fff;
+  color: #001f3f;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.contentHeaderButton:hover {
+  background: #f4f8f2;
+}
+
+.contentHeaderButton:focus-visible,
+.contentMenuButton:focus-visible {
+  outline: 3px solid #001f3f;
+  outline-offset: 3px;
+}
+
+.headerContent .contentMenuButton {
+  display: none;
+}
+
+.sidebarStores {
+  --badge-ink: 36.75px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 0;
+  margin: 0.85rem 0 0.2rem;
+  transform: translateX(-4px);
+  padding: 0.85rem 0 0.35rem;
+  border-top: 1px solid rgba(0, 31, 63, 0.08);
+}
+
+.sidebarStoreLink {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.sidebarStoreLink + .sidebarStoreLink {
+  margin-inline-start: -2px;
+}
+
+.sidebarStoreLink img {
+  display: block;
+  width: auto;
+  max-width: none;
+}
+
+.sidebarStoreLink img[src$="app-store-badge-he.svg"] {
+  /* 40/42 is the opaque badge inside the SVG. */
+  height: calc(var(--badge-ink) * 42 / 40);
+}
+
+.sidebarStoreLink img[src$="google-play-badge-en.png"] {
+  /* 168/250 is the opaque badge inside the padded PNG. */
+  height: calc(var(--badge-ink) * 250 / 168);
+}
+
+@media (max-width: 63.99rem) {
+  .headerContent {
+    border-bottom: 0;
+  }
+
+  .headerContent .contentHeaderBar {
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    grid-template-areas:
+      "menu home app"
+      "slogan slogan slogan";
+    align-items: center;
+    column-gap: 0.4rem;
+    row-gap: 0.15rem;
+    min-height: 0;
+    padding: 0.35rem 0.4rem 0;
+  }
+
+  .headerContent .contentMenuButton,
+  .headerContent .contentHeaderApp {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    gap: 0.28rem;
+    width: 120px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 0.35rem;
+    border: 1px solid var(--marketing-navy);
+    border-radius: 999px;
+    background: var(--marketing-navy);
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .headerContent .contentMenuButton {
+    grid-area: menu;
+    position: static;
+    justify-self: start;
+  }
+
+  .headerContent .contentHeaderApp {
+    grid-area: app;
+    justify-self: end;
+  }
+
+  .headerContent .contentHeaderApp:hover,
+  .headerContent .contentMenuButton:hover {
+    background: var(--marketing-navy);
+  }
+
+  .headerContent .contentHeaderBack {
+    position: relative;
+    grid-area: home;
+    justify-self: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 999px;
+  }
+
+  .headerContent .contentHomeIcon {
+    display: block;
+    width: 1.3rem;
+    height: 1.3rem;
+    color: var(--marketing-navy);
+  }
+
+  .headerContent .contentHomeLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .headerContent .contentHeaderSlogan {
+    grid-area: slogan;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0.15rem 0.1rem;
+  }
+
+  .headerContent .contentMenuLabel {
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  .headerContent .contentMenuButton .menuButtonIcon {
+    width: 1.05rem;
+    height: 1.05rem;
+    flex: 0 0 auto;
+    color: #fff;
+  }
+}
+
 .sidebarBackdrop {
   position: fixed;
   inset: 0;

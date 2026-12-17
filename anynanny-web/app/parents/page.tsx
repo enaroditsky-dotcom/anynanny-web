@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ParentsLanding } from "@/components/marketing/parents-landing";
+import { buildMarketingContentLinks } from "@/lib/marketing/content-links";
 import {
   PARENTS_LANDING_CANONICAL,
   PARENTS_LANDING_DESCRIPTION,
@@ -63,6 +64,7 @@ export default async function ParentsLandingPage({ searchParams }: ParentsLandin
   const utm = utmSearchFromRecord(params);
   const parentHref = parentsLandingSignupHref(utm);
   const webAppHref = parentsWebAppFallbackHref(utm);
+  const links = buildMarketingContentLinks(utm);
   const structuredData = buildParentsLandingStructuredData();
 
   return (
@@ -73,7 +75,12 @@ export default async function ParentsLandingPage({ searchParams }: ParentsLandin
           __html: JSON.stringify(structuredData).replace(/</g, "\\u003c")
         }}
       />
-      <ParentsLanding parentHref={parentHref} webAppHref={webAppHref} campaignSearch={utm.toString()} />
+      <ParentsLanding
+        parentHref={parentHref}
+        webAppHref={webAppHref}
+        campaignSearch={utm.toString()}
+        links={links}
+      />
     </>
   );
 }

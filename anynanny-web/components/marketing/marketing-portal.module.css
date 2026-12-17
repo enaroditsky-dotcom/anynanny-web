@@ -24,6 +24,16 @@
   min-width: 0;
 }
 
+.statementSlot {
+  padding: 0.4rem 0.9rem 0;
+}
+
+@media (max-width: 63.99rem) {
+  .statementSlot {
+    padding-top: 0.12rem;
+  }
+}
+
 .shell[data-single-screen="true"] .stage {
   display: flex;
   flex: 1;

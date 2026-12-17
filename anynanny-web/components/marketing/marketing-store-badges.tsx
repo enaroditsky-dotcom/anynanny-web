@@ -5,12 +5,16 @@ export function MarketingStoreBadges({
   appStoreHref,
   playHref,
   className,
-  linkClassName
+  linkClassName,
+  pageId,
+  placement
 }: {
   appStoreHref: string;
   playHref: string;
   className?: string;
   linkClassName?: string;
+  pageId?: string;
+  placement?: string;
 }) {
   return (
     <span className={className}>
@@ -20,6 +24,8 @@ export function MarketingStoreBadges({
         target="_blank"
         rel="noopener noreferrer"
         data-cta="app-store"
+        data-cta-placement={placement}
+        data-cta-page={pageId}
         data-press=""
       >
         <img
@@ -35,6 +41,8 @@ export function MarketingStoreBadges({
         target="_blank"
         rel="noopener noreferrer"
         data-cta="google-play"
+        data-cta-placement={placement}
+        data-cta-page={pageId}
         data-press=""
       >
         <img

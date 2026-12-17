@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { MarketingFreePlatformStatement } from "@/components/marketing/marketing-free-platform-statement";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { MarketingSidebar } from "@/components/marketing/marketing-sidebar";
 import { MarketingStoreBadges } from "@/components/marketing/marketing-store-badges";
 import { APP_LANDING_APP_STORE_URL, APP_LANDING_GOOGLE_PLAY_URL } from "@/lib/marketing/app-landing";
 import { withStoreCampaign } from "@/lib/marketing/site-nav";
 import { chapterIdFromHash, storyChapterHref, type MarketingChapterId } from "@/lib/marketing/chapters";
+import { marketingContentBadgePageId } from "@/lib/marketing/content-pages";
 import { generalWebAppHref } from "@/lib/marketing/general-acquisition";
 import homeStyles from "./conversion-home.module.css";
 import "./marketing-press.css";
@@ -22,6 +24,7 @@ export function MarketingPortal({ children }: { children: ReactNode }) {
   const [activeChapterId, setActiveChapterId] = useState<MarketingChapterId | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const home = pathname === "/";
+  const contentBadgePageId = marketingContentBadgePageId(pathname);
 
   useEffect(() => {
     setCampaignSearch(window.location.search.replace(/^\?/, ""));
@@ -68,6 +71,9 @@ export function MarketingPortal({ children }: { children: ReactNode }) {
         onClose={() => setNavOpen(false)}
         activeChapterId={pathname === "/story" ? activeChapterId : null}
         activePath={pathname}
+        campaignSearch={campaignSearch}
+        showStoreBadges={Boolean(contentBadgePageId)}
+        storePageId={contentBadgePageId ?? undefined}
         onChapter={(id) => {
           if (pathname === "/story") {
             const next = `#${id}`;
@@ -76,7 +82,6 @@ export function MarketingPortal({ children }: { children: ReactNode }) {
           }
           router.push(storyChapterHref(id));
         }}
-        campaignSearch={campaignSearch}
       />
       <div className={`${storyStyles.contentColumn} ${shellStyles.column}`}>
         <MarketingHeader
@@ -92,6 +97,7 @@ export function MarketingPortal({ children }: { children: ReactNode }) {
           }}
           homeHref="/"
           loginHref={generalWebAppHref(campaignSearch)}
+          contentLayout={Boolean(contentBadgePageId)}
           headerClassName={home ? homeStyles.overlayHeader : undefined}
           storeBadges={
             home ? (
@@ -104,6 +110,11 @@ export function MarketingPortal({ children }: { children: ReactNode }) {
             ) : null
           }
         />
+        {contentBadgePageId ? (
+          <div className={shellStyles.statementSlot}>
+            <MarketingFreePlatformStatement pageId={contentBadgePageId} />
+          </div>
+        ) : null}
         <div className={shellStyles.stage}>{children}</div>
       </div>
     </div>
