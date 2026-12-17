@@ -226,6 +226,7 @@ assert.doesNotMatch(portal, /MarketingContentTopBadges/);
 assert.match(read("components/marketing/marketing-sidebar.tsx"), /placement="sidebar"/);
 assert.match(read("components/marketing/marketing-home.module.css"), /sidebarStoreLink img\[src\$="google-play-badge-en.png"\]/);
 assert.match(read("components/marketing/marketing-header.tsx"), /contentLayout/);
+assert.match(read("components/marketing/marketing-header.tsx"), /לדף הקודם/);
 assert.match(read("components/marketing/marketing-header.tsx"), /חזרה לדף הבית/);
 const conversion = read("components/marketing/marketing-conversion-section.tsx");
 const editorialCss = read("components/marketing/marketing-editorial.module.css");

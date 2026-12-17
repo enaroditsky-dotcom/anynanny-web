@@ -162,6 +162,7 @@ const preview = read("components/marketing/preview-role-demos.tsx");
 const parents = read("components/marketing/parents-landing.tsx");
 assert.match(topicPage, /MarketingContentArticle/);
 assert.doesNotMatch(read("components/marketing/marketing-content-article.tsx"), /MarketingHomeReturn/);
+assert.match(read("components/marketing/marketing-header.tsx"), /לדף הקודם/);
 assert.match(read("components/marketing/marketing-header.tsx"), /חזרה לדף הבית/);
 assert.match(read("components/marketing/marketing-header.tsx"), /href=\{homeHref\}/);
 assert.doesNotMatch(topicPage, /חזרה למפת הבית/);

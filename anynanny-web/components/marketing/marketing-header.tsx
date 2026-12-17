@@ -1,9 +1,17 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
-import { House, Menu } from "lucide-react";
+import type { MouseEvent, ReactNode, RefObject } from "react";
+import { useEffect } from "react";
+import { ArrowLeft, House, Menu } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { MARKETING_TOGETHER } from "@/lib/marketing/copy";
 import { storyChapterHref } from "@/lib/marketing/chapters";
+import {
+  MARKETING_HISTORY_KEY,
+  marketingBackTarget,
+  marketingHistoryAfterBack,
+  rememberMarketingHistory
+} from "@/lib/marketing/marketing-history";
 import { MARKETING_SITE_NAV_ID } from "@/lib/marketing/site-nav";
 import { storyAccountHref, type StoryAccountAction } from "@/lib/marketing/story-entry";
 import { ANYNANNY_APP_LOGO_SRC } from "@/components/brand/anynanny-app-logo";
@@ -49,19 +57,65 @@ export function MarketingHeader({
   storeBadges?: ReactNode;
   contentLayout?: boolean;
 }) {
+  const pathname = usePathname() || "/";
+  const router = useRouter();
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(MARKETING_HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      const stack = Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+      const next = rememberMarketingHistory(stack, pathname);
+      if (next.join("\n") !== stack.join("\n")) {
+        sessionStorage.setItem(MARKETING_HISTORY_KEY, JSON.stringify(next));
+      }
+    } catch {
+      // Private browsing can block session storage. Back then falls through to the homepage.
+    }
+  }, [pathname]);
+
+  function onBack(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    try {
+      const raw = sessionStorage.getItem(MARKETING_HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      const stack = Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+      const target = marketingBackTarget(stack, pathname);
+      sessionStorage.setItem(MARKETING_HISTORY_KEY, JSON.stringify(marketingHistoryAfterBack(stack, pathname)));
+      if (target === "history" && window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+    } catch {
+      // Fall through to the marketing homepage.
+    }
+    router.push(homeHref);
+  }
+
   if (contentLayout) {
     return (
       <header className={[styles.header, styles.headerContent].filter(Boolean).join(" ")} data-marketing-header>
         <div className={styles.contentHeaderBar}>
-          <a
-            href={homeHref}
-            className={`${styles.contentHeaderButton} ${styles.contentHeaderBack}`}
-            aria-label="חזרה לדף הבית"
-            data-press=""
-          >
-            <House aria-hidden className={styles.contentHomeIcon} />
-            <span className={styles.contentHomeLabel}>חזרה לדף הבית</span>
-          </a>
+          <div className={styles.contentHeaderNav}>
+            <button
+              type="button"
+              className={`${styles.contentHeaderButton} ${styles.contentHeaderBack}`}
+              onClick={onBack}
+              data-press=""
+            >
+              <ArrowLeft aria-hidden className={styles.contentBackIcon} />
+              <span>לדף הקודם</span>
+            </button>
+            <a
+              href={homeHref}
+              className={`${styles.contentHeaderButton} ${styles.contentHeaderHome}`}
+              aria-label="חזרה לדף הבית"
+              title="חזרה לדף הבית"
+              data-press=""
+            >
+              <House aria-hidden className={styles.contentHomeIcon} />
+            </a>
+          </div>
           <p className={styles.contentHeaderSlogan}>
             <span className={styles.headerSloganText}>פשוט למצוא זמן לחיים!</span>
           </p>
