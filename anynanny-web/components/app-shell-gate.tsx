@@ -49,7 +49,8 @@ const CHROMELESS_PREFIXES = [
   "/dev/parent-profile-header",
   "/dev/search-results-preview",
   "/dev/search-broadcast-response-preview",
-  "/dev/parent-active-search-broadcast-preview"
+  "/dev/parent-active-search-broadcast-preview",
+  "/dev/signup-email-verification"
 ];
 
 const MAIN_LAYOUT_PREFIXES = [

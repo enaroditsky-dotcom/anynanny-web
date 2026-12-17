@@ -24,6 +24,11 @@ import { AnyNannyLogo } from '@/components/brand/anynanny-logo';
 import { AnyNannyScreenBrand } from '@/components/brand/anynanny-screen-brand';
 import { AnynannyMascotPortrait } from '@/components/brand/anynanny-mascot-portrait';
 import { PasswordPeekField } from '@/components/auth/password-peek-field';
+import { SignupEmailVerificationScreen } from '@/components/auth/signup-email-verification-screen';
+import {
+  signupEmailRedirectTo,
+  signupRequiresEmailVerification
+} from '@/lib/auth/signup-email-pending';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -40,6 +45,7 @@ export default function SignUpPage() {
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [legalError, setLegalError] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
   const brandColor = '#008080';
 
@@ -88,16 +94,17 @@ export default function SignUpPage() {
 
     const trimmedFirst = firstName.trim();
     const trimmedLast = lastName.trim();
+    const submittedEmail = email.trim();
     const legalAcceptance = createLegalAcceptanceRecord();
     const marketingConsentRecord = createRegistrationMarketingConsent(marketingConsent);
     saveSignupNamesToDevice({ first_name: trimmedFirst, last_name: trimmedLast });
 
     try {
       const { data, error: authError } = await supabase.auth.signUp({
-        email,
+        email: submittedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/verified`,
+          emailRedirectTo: signupEmailRedirectTo(window.location.origin),
           data: {
             role,
             first_name: trimmedFirst,
@@ -132,7 +139,21 @@ export default function SignUpPage() {
         }
       }
 
-      alert('נרשמת בהצלחה! אם נדרש אישור אימייל, אנא אשר/י אותו כדי להמשיך.');
+      if (signupRequiresEmailVerification({
+        session: data.session,
+        user: data.user
+      })) {
+        setPassword('');
+        setPendingVerificationEmail(submittedEmail);
+        return;
+      }
+
+      if (data.session?.user) {
+        const dest = await resolvePostAuthPath(supabase, data.session.user.id, null, {
+          userEmail: data.session.user.email,
+        });
+        router.replace(dest);
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'חלה שגיאה בתהליך הרישום.';
       setErrorMsg(message);
@@ -140,6 +161,33 @@ export default function SignUpPage() {
       setLoading(false);
     }
   };
+
+  if (pendingVerificationEmail) {
+    const pendingEmail = pendingVerificationEmail;
+    return (
+      <SignupEmailVerificationScreen
+        email={pendingEmail}
+        resendSignupEmail={(address) => {
+          if (!supabase) {
+            return Promise.resolve({
+              error: {
+                message: 'Failed to fetch',
+                name: 'AuthRetryableFetchError',
+                status: 0
+              }
+            });
+          }
+          return supabase.auth.resend({
+            type: 'signup',
+            email: address,
+            options: {
+              emailRedirectTo: signupEmailRedirectTo(window.location.origin)
+            }
+          });
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-stone-50 flex flex-col items-center justify-center p-4 font-sans dir-rtl" dir="rtl">
